@@ -77,6 +77,20 @@ export const NlpFilter = {
 } as const;
 export type NlpFilter = (typeof NlpFilter)[keyof typeof NlpFilter];
 
+// --- Export of the saved history ---
+export const ExportFormat = {
+    TXT: "txt",
+    CSV: "csv",
+    JSON: "json",
+} as const;
+export type ExportFormat = (typeof ExportFormat)[keyof typeof ExportFormat];
+
+export const EXPORT_FILE_PREFIX = "signum-history";
+// An export never holds more captions than this.
+export const EXPORT_MAX_ITEMS = 10000;
+// The largest offset of a time zone from UTC, in minutes.
+export const MAX_TIMEZONE_OFFSET_MINUTES = 14 * 60;
+
 // --- Authentication and base UI ---
 export const APP_NAME = "SIGNUM";
 export const AUTH_STORAGE_KEY = "signum.auth";

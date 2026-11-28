@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
     CAPTION_TEXT_MAX_LENGTH,
+    ExportFormat,
     HISTORY_MAX_PAGE_SIZE,
     HISTORY_PAGE_SIZE,
     HISTORY_SEARCH_MAX_LENGTH,
+    MAX_TIMEZONE_OFFSET_MINUTES,
     NAME_MAX_LENGTH,
     NlpFilter,
     PASSWORD_MIN_LENGTH,
@@ -62,16 +64,34 @@ export const updateSavedCaptionSchema = z
 
 const isoDate = z.string().datetime({ offset: true });
 
-// Query string of the history list.
-export const historyQuerySchema = z.object({
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(HISTORY_MAX_PAGE_SIZE).default(HISTORY_PAGE_SIZE),
+// The filters of the history list; the export uses the same ones.
+const historyFilterShape = {
     q: z.string().trim().max(HISTORY_SEARCH_MAX_LENGTH).optional(),
     favorite: z.enum(["true", "false"]).optional(),
     nlp: z.enum([NlpFilter.ALL, NlpFilter.NLP, NlpFilter.RAW]).default(NlpFilter.ALL),
     // Start (inclusive) and end (exclusive) of the day to show, as ISO timestamps.
     from: isoDate.optional(),
     to: isoDate.optional(),
+};
+
+// Query string of the history list.
+export const historyQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(HISTORY_MAX_PAGE_SIZE).default(HISTORY_PAGE_SIZE),
+    ...historyFilterShape,
+});
+
+// Query string of the history export: the same filters, no paging.
+export const exportQuerySchema = z.object({
+    format: z.enum([ExportFormat.TXT, ExportFormat.CSV, ExportFormat.JSON]),
+    // The time zone of the user (Date.getTimezoneOffset), so that days in a text export are theirs.
+    tzOffset: z.coerce
+        .number()
+        .int()
+        .min(-MAX_TIMEZONE_OFFSET_MINUTES)
+        .max(MAX_TIMEZONE_OFFSET_MINUTES)
+        .default(0),
+    ...historyFilterShape,
 });
 
 export const gestureSchema = z.object({
@@ -121,3 +141,5 @@ export type LoginFormValues = z.infer<typeof loginFormSchema>;
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export type SaveCaptionInput = z.infer<typeof saveCaptionSchema>;
 export type HistoryQuery = z.infer<typeof historyQuerySchema>;
+export type ExportQuery = z.infer<typeof exportQuerySchema>;
+export type HistoryFilterQuery = Pick<HistoryQuery, "q" | "favorite" | "nlp" | "from" | "to">;

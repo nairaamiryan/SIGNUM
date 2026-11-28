@@ -6,6 +6,7 @@ import { Search, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
+import ExportMenu, { type ExportScope } from "@/components/history/ExportMenu";
 import HistoryItem from "@/components/history/HistoryItem";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ import { parseSession, readRawSession } from "@/lib/authStorage";
 import {
     deleteAllSavedCaptionsRequest,
     deleteSavedCaptionRequest,
+    exportSavedCaptions,
+    type HistoryFilters,
     fetchSavedCaptions,
     updateSavedCaptionRequest,
 } from "@/lib/captionsClient";
@@ -24,7 +27,9 @@ import {
     HISTORY_SEARCH_DEBOUNCE_MS,
     HISTORY_SEARCH_MAX_LENGTH,
     NlpFilter,
+    type ExportFormat,
 } from "@/lib/constants";
+import { saveBlobAs } from "@/lib/download";
 import { groupHistory, type HistoryGroup } from "@/lib/historyGrouping";
 import type { SavedCaption, SavedCaptionPage } from "@/lib/types";
 
@@ -186,6 +191,36 @@ export default function HistoryPage() {
     const filtered =
         debouncedQuery.trim() !== "" || favoritesOnly || nlp !== NlpFilter.ALL || date !== "";
 
+    const [exporting, setExporting] = useState(false);
+
+    // Downloads the saved history; "filtered" exports what the filters show now.
+    const handleExport = async (format: ExportFormat, scope: ExportScope) => {
+        const token = currentToken();
+        if (!token) return;
+        const filters: HistoryFilters | null =
+            scope === "filtered"
+                ? {
+                      page: 1,
+                      pageSize: HISTORY_PAGE_SIZE,
+                      q: debouncedQuery,
+                      favoritesOnly,
+                      nlp,
+                      date,
+                  }
+                : null;
+
+        setExporting(true);
+        try {
+            const file = await exportSavedCaptions(token, format, filters);
+            saveBlobAs(file.blob, file.filename);
+            toast.success(t("history.export.success"));
+        } catch {
+            toast.error(t("history.export.error"));
+        } finally {
+            setExporting(false);
+        }
+    };
+
     const clearFilters = () => {
         setQuery("");
         setDebouncedQuery("");
@@ -224,17 +259,26 @@ export default function HistoryPage() {
                     <p className="text-muted-foreground">{t("history.description")}</p>
                 </div>
 
-                {data && data.total > 0 && !confirmingDeleteAll && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setConfirmingDeleteAll(true)}
-                    >
-                        <Trash2 />
-                        {t("history.deleteAll")}
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                    <ExportMenu
+                        disabled={!data || (data.total === 0 && !filtered)}
+                        filtered={filtered}
+                        resultCount={data?.total ?? 0}
+                        busy={exporting}
+                        onExport={(format, scope) => void handleExport(format, scope)}
+                    />
+                    {data && data.total > 0 && !confirmingDeleteAll && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setConfirmingDeleteAll(true)}
+                        >
+                            <Trash2 />
+                            {t("history.deleteAll")}
+                        </Button>
+                    )}
+                </div>
             </section>
 
             {confirmingDeleteAll && (

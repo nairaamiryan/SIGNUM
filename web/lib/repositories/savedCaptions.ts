@@ -1,7 +1,7 @@
 import { Op, type Model } from "sequelize";
-import { Caption, RecognitionSession } from "@/lib/db";
-import { NlpFilter } from "@/lib/constants";
-import type { HistoryQuery, SaveCaptionInput } from "@/lib/schemas";
+import { Caption, RecognitionSession, RecognizedGesture } from "@/lib/db";
+import { EXPORT_MAX_ITEMS, NlpFilter } from "@/lib/constants";
+import type { HistoryFilterQuery, HistoryQuery, SaveCaptionInput } from "@/lib/schemas";
 
 // Saved captions are the captions a user chose to keep (or auto-saved). Every
 // query here is scoped to the owner: a caption belongs to a recognition
@@ -113,10 +113,8 @@ export async function saveCaption(userId: string, input: SaveCaptionInput): Prom
     return { caption: toSavedCaptionDto(created), created: true };
 }
 
-export async function listSavedCaptions(
-    userId: string,
-    query: HistoryQuery,
-): Promise<SavedCaptionPage> {
+/** The conditions of the history filters (search, favorites, NLP, day). */
+function savedWhere(query: HistoryFilterQuery): Record<string, unknown> {
     const where: Record<string, unknown> = { isSaved: true };
 
     if (query.q) where.text = { [Op.iLike]: `%${escapeLike(query.q)}%` };
@@ -129,6 +127,14 @@ export async function listSavedCaptions(
             ...(query.to ? { [Op.lt]: new Date(query.to) } : {}),
         };
     }
+    return where;
+}
+
+export async function listSavedCaptions(
+    userId: string,
+    query: HistoryQuery,
+): Promise<SavedCaptionPage> {
+    const where = savedWhere(query);
 
     const { rows, count } = await Caption.findAndCountAll({
         where,
@@ -195,4 +201,89 @@ export async function deleteAllSavedCaptions(userId: string): Promise<number> {
     const ids = rows.map((row) => row.get("id") as string);
     if (ids.length === 0) return 0;
     return Caption.destroy({ where: { id: { [Op.in]: ids } } });
+}
+
+export interface ExportedGesture {
+    gloss: string;
+    classId: number | null;
+    confidence: number;
+    recognizedAt: string | null;
+}
+
+export interface ExportedSession {
+    id: string;
+    status: string;
+    startedAt: string | null;
+    endedAt: string | null;
+    gestures: ExportedGesture[];
+}
+
+export interface HistoryExportData {
+    items: SavedCaptionDto[];
+    /** The sessions of the items, with their gestures (only when asked for). */
+    sessions: ExportedSession[];
+}
+
+/**
+ * The saved captions of the user that match the filters, oldest first, for an
+ * export. Nothing is paged, but there is an upper limit. With `withSessions`
+ * the sessions of the captions and their recognized gestures are included.
+ */
+export async function loadHistoryExport(
+    userId: string,
+    filters: HistoryFilterQuery,
+    withSessions: boolean,
+): Promise<HistoryExportData> {
+    const rows = await Caption.findAll({
+        where: savedWhere(filters),
+        include: ownedBy(userId),
+        order: [
+            ["savedAt", "ASC"],
+            ["createdAt", "ASC"],
+        ],
+        limit: EXPORT_MAX_ITEMS,
+    });
+    const items = rows.map(toSavedCaptionDto);
+    if (!withSessions || items.length === 0) return { items, sessions: [] };
+
+    const sessionIds = [...new Set(items.map((item) => item.sessionId))];
+    // The sessions are looked up with the user id as well: only their own data is exported.
+    const sessions = await RecognitionSession.findAll({
+        where: { id: { [Op.in]: sessionIds }, userId },
+        order: [["startedAt", "ASC"]],
+    });
+    const ownedIds = sessions.map((session) => session.get("id") as string);
+    const gestures = await RecognizedGesture.findAll({
+        // The landmark data is large and is not part of the export.
+        attributes: ["sessionId", "gloss", "classId", "confidence", "recognizedAt"],
+        where: { sessionId: { [Op.in]: ownedIds } },
+        order: [["recognizedAt", "ASC"]],
+    });
+
+    const bySession = new Map<string, ExportedGesture[]>();
+    for (const row of gestures) {
+        const g = row.get() as Record<string, unknown>;
+        const list = bySession.get(String(g.sessionId)) ?? [];
+        list.push({
+            gloss: String(g.gloss),
+            classId: (g.classId as number | null) ?? null,
+            confidence: Number(g.confidence),
+            recognizedAt: iso(g.recognizedAt),
+        });
+        bySession.set(String(g.sessionId), list);
+    }
+
+    return {
+        items,
+        sessions: sessions.map((session) => {
+            const s = session.get() as Record<string, unknown>;
+            return {
+                id: String(s.id),
+                status: String(s.status),
+                startedAt: iso(s.startedAt),
+                endedAt: iso(s.endedAt),
+                gestures: bySession.get(String(s.id)) ?? [],
+            };
+        }),
+    };
 }
