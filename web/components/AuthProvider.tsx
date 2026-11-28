@@ -14,6 +14,7 @@ import {
     googleLoginRequest,
     loginRequest,
     registerRequest,
+    updateCurrentUser,
 } from "@/lib/authClient";
 import {
     clearSession,
@@ -35,6 +36,8 @@ interface AuthContextValue {
     register: (values: RegisterFormValues) => Promise<AuthUser>;
     loginWithGoogle: (credential: string) => Promise<AuthUser>;
     logout: () => void;
+    /** Turns auto-save of recognized sentences on or off for the account. */
+    setAutoSave: (enabled: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -106,8 +109,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             register,
             loginWithGoogle,
             logout: clearSession,
+            setAutoSave: async (enabled: boolean) => {
+                if (!token) return;
+                const updated = await updateCurrentUser(token, { autoSave: enabled });
+                saveSession({ token, user: updated });
+            },
         }),
-        [hydrated, session],
+        [hydrated, session, token],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

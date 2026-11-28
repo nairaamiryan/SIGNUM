@@ -37,11 +37,7 @@ export interface UseRecognitionSocketOptions {
         ambiguous?: boolean,
         candidates?: CandidateSign[],
     ) => void;
-    onPartialCaption?: (
-        text: string,
-        gloss: string[],
-        confidence: number,
-    ) => void;
+    onPartialCaption?: (text: string, gloss: string[], confidence: number) => void;
     onUnrecognized?: () => void;
     onServerState?: (state: ServerState) => void;
     onLifecycle?: (message: ServerLifecycleMessage) => void;
@@ -197,6 +193,32 @@ export interface AuthUser {
     email: string;
     name: string | null;
     avatarUrl: string | null;
+    /** Save every recognized sentence to the history without a click. */
+    autoSave: boolean;
+}
+
+// A caption the user saved, as returned by the history API.
+export interface SavedCaption {
+    id: string;
+    sessionId: string;
+    text: string;
+    /** The recognized text before the user edited it; null when never edited. */
+    originalText: string | null;
+    glosses: string[];
+    confidence: number | null;
+    /** True when the language model formed the sentence, false for raw glosses. */
+    isNlpGenerated: boolean;
+    isFavorite: boolean;
+    savedAt: string | null;
+    createdAt: string;
+}
+
+export interface SavedCaptionPage {
+    items: SavedCaption[];
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
 }
 
 export interface AuthSession {

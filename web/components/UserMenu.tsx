@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { History, LogOut, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
@@ -14,6 +15,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AppRoute } from "@/lib/constants";
 import type { AuthUser } from "@/lib/types";
 
 function initialsOf(user: AuthUser): string {
@@ -52,6 +54,19 @@ export default function UserMenu({ user }: { user: AuthUser }) {
                         {user.email}
                     </span>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href={AppRoute.HISTORY}>
+                        <History />
+                        {t("nav.history")}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href={AppRoute.SETTINGS}>
+                        <Settings />
+                        {t("nav.settings")}
+                    </Link>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={handleLogout}>
                     <LogOut />

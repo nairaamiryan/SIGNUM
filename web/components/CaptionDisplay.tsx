@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { TriangleAlert, OctagonAlert, HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,6 +23,8 @@ interface CaptionDisplayProps {
     ambiguousCandidates: CandidateSign[];
     warning?: string | null;
     error: string | null;
+    /** Extra controls under the latest caption, for example the Save button. */
+    latestActions?: (entry: CaptionEntry) => ReactNode;
 }
 
 // Warnings of the NLP layer that are explained to the user. Technical ones
@@ -60,6 +63,7 @@ export default function CaptionDisplay({
     ambiguousCandidates,
     warning,
     error,
+    latestActions,
 }: CaptionDisplayProps) {
     const { t } = useTranslation();
 
@@ -237,6 +241,8 @@ export default function CaptionDisplay({
                             ⚠ {t(`caption.warnings.${warning}`)}
                         </p>
                     ))}
+
+                    {latestActions?.(latest)}
                 </div>
             )}
 

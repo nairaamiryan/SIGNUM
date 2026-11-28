@@ -32,7 +32,14 @@ export default function Header() {
 
                     {status === "loading" && <Skeleton className="size-9 rounded-full" />}
 
-                    {status === "authenticated" && user && <UserMenu user={user} />}
+                    {status === "authenticated" && user && (
+                        <>
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href={AppRoute.HISTORY}>{t("nav.history")}</Link>
+                            </Button>
+                            <UserMenu user={user} />
+                        </>
+                    )}
 
                     {status === "unauthenticated" && (
                         <>

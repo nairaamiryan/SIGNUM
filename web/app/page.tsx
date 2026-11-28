@@ -1,17 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import CameraFeed from "@/components/CameraFeed";
+import { useAuth } from "@/components/AuthProvider";
 import CaptionDisplay from "@/components/CaptionDisplay";
+import SaveCaption from "@/components/SaveCaption";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { parseSession, readRawSession } from "@/lib/authStorage";
 import { createRecognitionSession, endRecognitionSession } from "@/lib/sessionClient";
 import { useCaptionFeed } from "@/lib/useCaptionFeed";
+import { useCaptionSaving } from "@/lib/useCaptionSaving";
 import { useRecognitionSocket } from "@/lib/useRecognitionSocket";
-import { ConnectionState, ServerState } from "@/lib/constants";
+import { AppRoute, ConnectionState, ServerState } from "@/lib/constants";
 import type { LandmarkFrame } from "@/lib/useHolisticLandmarks";
 
 export default function Home() {
@@ -22,6 +26,17 @@ export default function Home() {
     const feed = useCaptionFeed();
     const activeSessionRef = useRef<{ id: string; token: string } | null>(null);
     const streamActiveRef = useRef(false);
+
+    const router = useRouter();
+    const { status: authStatus, user } = useAuth();
+    const getPersistedSession = useCallback(() => activeSessionRef.current, []);
+    // Saving of completed captions to the history (manual and auto-save).
+    const saving = useCaptionSaving({
+        captions: feed.captions,
+        autoSave: user?.autoSave === true,
+        getSession: getPersistedSession,
+    });
+    const { reset: resetSaving } = saving;
 
     const { connect, disconnect, send, connectionState } = useRecognitionSocket({
         onCaption: feed.onCaption,
@@ -53,6 +68,7 @@ export default function Home() {
     const handleStreamReady = useCallback(() => {
         streamActiveRef.current = true;
         reset();
+        resetSaving();
         const auth = parseSession(readRawSession());
         if (!auth?.token) {
             connect();
@@ -70,14 +86,15 @@ export default function Home() {
                 connect();
             }
         });
-    }, [reset, connect]);
+    }, [reset, resetSaving, connect]);
 
     const handleStreamStopped = useCallback(() => {
         streamActiveRef.current = false;
         disconnect();
         closePersistedSession();
         reset();
-    }, [disconnect, closePersistedSession, reset]);
+        resetSaving();
+    }, [disconnect, closePersistedSession, reset, resetSaving]);
 
     useEffect(() => {
         return () => {
@@ -167,6 +184,17 @@ export default function Home() {
                             ambiguousCandidates={feed.ambiguousCandidates}
                             warning={feed.warning}
                             error={feed.error}
+                            latestActions={(entry) => (
+                                <SaveCaption
+                                    key={entry.id}
+                                    entry={entry}
+                                    state={saving.stateOf(entry.id)}
+                                    isAuthenticated={authStatus === "authenticated"}
+                                    autoSaveEnabled={user?.autoSave === true}
+                                    onSave={(text) => void saving.save(entry, text)}
+                                    onLogin={() => router.push(AppRoute.LOGIN)}
+                                />
+                            )}
                         />
                     </CardContent>
                 </Card>
