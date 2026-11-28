@@ -15,6 +15,7 @@ function toAuthUser(data: Partial<AuthUser> & { id: string; email: string }): Au
         email: data.email,
         name: data.name ?? null,
         avatarUrl: data.avatarUrl ?? null,
+        autoSave: data.autoSave === true,
     };
 }
 
@@ -53,6 +54,19 @@ export function googleLoginRequest(credential: string): Promise<AuthSession> {
 export async function fetchCurrentUser(token: string): Promise<AuthUser> {
     const data = await request<Partial<AuthUser> & { id: string; email: string }>(ApiRoute.ME, {
         headers: { Authorization: `Bearer ${token}` },
+    });
+    return toAuthUser(data);
+}
+
+/** Changes the account settings of the signed-in user and returns the updated profile. */
+export async function updateCurrentUser(
+    token: string,
+    changes: { autoSave: boolean },
+): Promise<AuthUser> {
+    const data = await request<Partial<AuthUser> & { id: string; email: string }>(ApiRoute.ME, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(changes),
     });
     return toAuthUser(data);
 }

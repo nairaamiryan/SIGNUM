@@ -74,6 +74,8 @@ function init() {
             },
             googleId: { type: DataTypes.STRING, unique: true },
             avatarUrl: { type: DataTypes.STRING(2048) },
+            // Save every recognized sentence to the history without a click.
+            autoSave: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         },
         { tableName: "users" },
     );
@@ -121,6 +123,13 @@ function init() {
                 defaultValue: [],
             },
             confidence: { type: DataTypes.FLOAT },
+            // True when the language model formed the sentence, false for raw glosses.
+            isNlpGenerated: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+            isSaved: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+            savedAt: { type: DataTypes.DATE },
+            isFavorite: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+            // The recognized text before the user edited it; null when never edited.
+            originalText: { type: DataTypes.TEXT },
         },
         { tableName: "captions" },
     );

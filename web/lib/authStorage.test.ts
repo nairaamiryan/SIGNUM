@@ -10,7 +10,7 @@ import {
 
 const session = {
     token: "jwt",
-    user: { id: "1", email: "a@b.am", name: "Naira", avatarUrl: null },
+    user: { id: "1", email: "a@b.am", name: "Naira", avatarUrl: null, autoSave: false },
 };
 
 describe("parseSession", () => {
@@ -34,6 +34,7 @@ describe("parseSession", () => {
             email: "a@b.am",
             name: null,
             avatarUrl: null,
+            autoSave: false,
         });
     });
 });

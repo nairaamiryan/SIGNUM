@@ -32,6 +32,7 @@ export function parseSession(raw: string | null): AuthSession | null {
                 email: user.email,
                 name: typeof user.name === "string" ? user.name : null,
                 avatarUrl: typeof user.avatarUrl === "string" ? user.avatarUrl : null,
+                autoSave: user.autoSave === true,
             },
         };
     } catch {

@@ -38,6 +38,7 @@ export const ERROR_MESSAGES = {
     EMAIL_ALREADY_REGISTERED: "Email already registered",
     NOT_FOUND: "Not found",
     SESSION_NOT_FOUND: "Session not found",
+    CAPTIONS_REQUEST_FAILED: "Saved captions request failed",
 } as const;
 
 // --- Real-time captioning (KAN-23) ---
@@ -62,6 +63,20 @@ export const LOW_LIGHT_LUMINANCE_THRESHOLD = 35; // 0-255 mean luminance below w
 export const PENDING_TIMEOUT_MS = 15000; // stop waiting for a sentence after this
 export const UNCERTAIN_CONFIDENCE = 0.5; // below this a sign is shown as uncertain
 
+// --- Saved history ---
+export const CAPTION_TEXT_MAX_LENGTH = 2000;
+export const HISTORY_PAGE_SIZE = 10;
+export const HISTORY_MAX_PAGE_SIZE = 50;
+export const HISTORY_SEARCH_DEBOUNCE_MS = 300;
+export const HISTORY_SEARCH_MAX_LENGTH = 200;
+
+export const NlpFilter = {
+    ALL: "all",
+    NLP: "nlp",
+    RAW: "raw",
+} as const;
+export type NlpFilter = (typeof NlpFilter)[keyof typeof NlpFilter];
+
 // --- Authentication and base UI ---
 export const APP_NAME = "SIGNUM";
 export const AUTH_STORAGE_KEY = "signum.auth";
@@ -85,6 +100,8 @@ export const AppRoute = {
     HOME: "/",
     LOGIN: "/login",
     REGISTER: "/register",
+    HISTORY: "/history",
+    SETTINGS: "/settings",
 } as const;
 
 export const ApiRoute = {
@@ -93,11 +110,13 @@ export const ApiRoute = {
     GOOGLE: "/api/auth/google",
     ME: "/api/users/me",
     SESSIONS: "/api/sessions",
+    CAPTIONS: "/api/captions",
 } as const;
 
 export const HttpStatus = {
     BAD_REQUEST: 400,
     UNAUTHORIZED: 401,
+    NOT_FOUND: 404,
     CONFLICT: 409,
     SERVICE_UNAVAILABLE: 503,
 } as const;
