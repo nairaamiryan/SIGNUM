@@ -1,4 +1,5 @@
-import { ApiRoute, ERROR_MESSAGES, NlpFilter } from "./constants";
+import { ApiRoute, ERROR_MESSAGES, ExportFormat, NlpFilter } from "./constants";
+import { exportFilename } from "./historyExport";
 import type { SavedCaption, SavedCaptionPage } from "./types";
 
 export class CaptionsRequestError extends Error {
@@ -41,11 +42,8 @@ export function dayRange(date: string): { from: string; to: string } | null {
     return { from: start.toISOString(), to: end.toISOString() };
 }
 
-/** The query string of the history list for the given filters. */
-export function buildHistoryQuery(filters: HistoryFilters): string {
-    const params = new URLSearchParams();
-    params.set("page", String(filters.page));
-    params.set("pageSize", String(filters.pageSize));
+/** Adds the search, favorites, NLP and day filters to the query. */
+function addFilterParams(params: URLSearchParams, filters: HistoryFilters): void {
     const q = filters.q.trim();
     if (q) params.set("q", q);
     if (filters.favoritesOnly) params.set("favorite", "true");
@@ -55,6 +53,30 @@ export function buildHistoryQuery(filters: HistoryFilters): string {
         params.set("from", range.from);
         params.set("to", range.to);
     }
+}
+
+/** The query string of the history list for the given filters. */
+export function buildHistoryQuery(filters: HistoryFilters): string {
+    const params = new URLSearchParams();
+    params.set("page", String(filters.page));
+    params.set("pageSize", String(filters.pageSize));
+    addFilterParams(params, filters);
+    return params.toString();
+}
+
+/**
+ * The query string of an export: the format, the time zone of the user and,
+ * when `filters` is given, the same filters as the list (without paging).
+ */
+export function buildExportQuery(
+    format: ExportFormat,
+    filters: HistoryFilters | null,
+    tzOffset: number,
+): string {
+    const params = new URLSearchParams();
+    params.set("format", format);
+    params.set("tzOffset", String(tzOffset));
+    if (filters) addFilterParams(params, filters);
     return params.toString();
 }
 
@@ -100,4 +122,28 @@ export function deleteSavedCaptionRequest(token: string, id: string): Promise<vo
 
 export function deleteAllSavedCaptionsRequest(token: string): Promise<void> {
     return request<unknown>(ApiRoute.CAPTIONS, token, { method: "DELETE" }).then(() => undefined);
+}
+
+/** A file ready to be saved by the browser. */
+export interface DownloadableFile {
+    blob: Blob;
+    filename: string;
+}
+
+/**
+ * Downloads the saved history as a file. With `filters` only the matching
+ * captions are exported, otherwise everything that was saved.
+ */
+export async function exportSavedCaptions(
+    token: string,
+    format: ExportFormat,
+    filters: HistoryFilters | null,
+    now: Date = new Date(),
+): Promise<DownloadableFile> {
+    const query = buildExportQuery(format, filters, now.getTimezoneOffset());
+    const response = await fetch(`${ApiRoute.CAPTIONS}/export?${query}`, {
+        headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new CaptionsRequestError(response.status);
+    return { blob: await response.blob(), filename: exportFilename(format, now) };
 }
