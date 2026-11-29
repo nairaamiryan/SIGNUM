@@ -35,7 +35,8 @@ export async function findOrCreateGoogleUser(profile: GoogleProfile): Promise<Us
         const existing = found.get() as StoredUser;
         const updates: Record<string, unknown> = {};
         if (!existing.googleId) updates.googleId = googleId;
-        if (!existing.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
+        // Only when linking: a picture the user removed later must not come back at the next sign-in.
+        if (!existing.googleId && !existing.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
         if (!existing.name && profile.name) updates.name = profile.name;
         if (Object.keys(updates).length > 0) await found.update(updates);
         return found.get() as UserRecord;

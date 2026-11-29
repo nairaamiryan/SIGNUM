@@ -73,7 +73,8 @@ function init() {
                 validate: { isIn: [["local", "google"]] },
             },
             googleId: { type: DataTypes.STRING, unique: true },
-            avatarUrl: { type: DataTypes.STRING(2048) },
+            // An https URL (Google) or a data: URL of an uploaded picture.
+            avatarUrl: { type: DataTypes.TEXT },
             // Save every recognized sentence to the history without a click.
             autoSave: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         },

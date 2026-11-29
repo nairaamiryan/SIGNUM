@@ -27,12 +27,30 @@ export const googleAuthSchema = z.object({
     credential: z.string().min(1),
 });
 
+// A new password needs a letter and a digit besides the minimum length.
+export function isStrongPassword(value: string): boolean {
+    return value.length >= PASSWORD_MIN_LENGTH && /\p{L}/u.test(value) && /\d/.test(value);
+}
+
 export const updateUserSchema = z
     .object({
-        name: z.string().min(1).max(100).optional(),
+        name: z.string().trim().min(1).max(NAME_MAX_LENGTH).optional(),
+        email: z.string().trim().email().max(254).optional(),
+        // Needed to change the email of a password account.
+        currentPassword: z.string().min(1).max(200).optional(),
         autoSave: z.boolean().optional(),
     })
-    .refine((values) => values.name !== undefined || values.autoSave !== undefined);
+    .refine(
+        (values) =>
+            values.name !== undefined ||
+            values.email !== undefined ||
+            values.autoSave !== undefined,
+    );
+
+export const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().max(200).refine(isStrongPassword),
+});
 
 export const captionSchema = z.object({
     text: z.string().min(1),
@@ -137,6 +155,56 @@ export const registerFormSchema = z
         message: "auth.validation.passwordsMismatch",
     });
 
+// Forms of the profile page (messages are i18n keys).
+export const nameFormSchema = z
+    .string()
+    .trim()
+    .min(1, "auth.validation.nameRequired")
+    .max(NAME_MAX_LENGTH, "auth.validation.nameTooLong");
+
+/**
+ * The account form. Changing the email of a password account needs the current
+ * password; `canEditEmail` is false for Google accounts, whose email is fixed.
+ */
+export function makeAccountFormSchema(initialEmail: string, canEditEmail: boolean) {
+    return z
+        .object({
+            name: nameFormSchema,
+            email: emailField,
+            currentPassword: z.string(),
+        })
+        .superRefine((values, ctx) => {
+            const emailChanged = canEditEmail && values.email.trim() !== initialEmail;
+            if (emailChanged && values.currentPassword.length === 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["currentPassword"],
+                    message: "profile.validation.currentPasswordRequired",
+                });
+            }
+        });
+}
+
+export const changePasswordFormSchema = z
+    .object({
+        currentPassword: z.string().min(1, "profile.validation.currentPasswordRequired"),
+        newPassword: z
+            .string()
+            .min(PASSWORD_MIN_LENGTH, "auth.validation.passwordTooShort")
+            .refine(isStrongPassword, "profile.validation.passwordWeak"),
+        confirmPassword: z.string().min(1, "auth.validation.confirmRequired"),
+    })
+    .refine((values) => values.newPassword === values.confirmPassword, {
+        path: ["confirmPassword"],
+        message: "auth.validation.passwordsMismatch",
+    })
+    .refine((values) => values.newPassword !== values.currentPassword, {
+        path: ["newPassword"],
+        message: "profile.validation.passwordUnchanged",
+    });
+
+export type AccountFormValues = { name: string; email: string; currentPassword: string };
+export type ChangePasswordFormValues = z.infer<typeof changePasswordFormSchema>;
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export type SaveCaptionInput = z.infer<typeof saveCaptionSchema>;

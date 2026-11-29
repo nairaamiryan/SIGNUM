@@ -10,7 +10,15 @@ import {
 
 const session = {
     token: "jwt",
-    user: { id: "1", email: "a@b.am", name: "Naira", avatarUrl: null, autoSave: false },
+    user: {
+        id: "1",
+        email: "a@b.am",
+        name: "Naira",
+        avatarUrl: null,
+        autoSave: false,
+        authProvider: "local" as const,
+        hasPassword: true,
+    },
 };
 
 describe("parseSession", () => {
@@ -35,6 +43,8 @@ describe("parseSession", () => {
             name: null,
             avatarUrl: null,
             autoSave: false,
+            authProvider: "local" as const,
+            hasPassword: true,
         });
     });
 });

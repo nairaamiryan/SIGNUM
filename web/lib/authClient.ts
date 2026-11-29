@@ -9,13 +9,15 @@ export class AuthRequestError extends Error {
     }
 }
 
-function toAuthUser(data: Partial<AuthUser> & { id: string; email: string }): AuthUser {
+export function toAuthUser(data: Partial<AuthUser> & { id: string; email: string }): AuthUser {
     return {
         id: data.id,
         email: data.email,
         name: data.name ?? null,
         avatarUrl: data.avatarUrl ?? null,
         autoSave: data.autoSave === true,
+        authProvider: data.authProvider === "google" ? "google" : "local",
+        hasPassword: data.hasPassword !== false,
     };
 }
 

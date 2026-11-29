@@ -31,7 +31,15 @@ describe("auth requests", () => {
         );
         expect(session).toEqual({
             token: "jwt",
-            user: { id: "1", email: "a@b.am", name: null, avatarUrl: null, autoSave: false },
+            user: {
+                id: "1",
+                email: "a@b.am",
+                name: null,
+                avatarUrl: null,
+                autoSave: false,
+                authProvider: "local",
+                hasPassword: true,
+            },
         });
     });
 

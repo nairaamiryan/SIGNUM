@@ -39,6 +39,13 @@ export const ERROR_MESSAGES = {
     NOT_FOUND: "Not found",
     SESSION_NOT_FOUND: "Session not found",
     CAPTIONS_REQUEST_FAILED: "Saved captions request failed",
+    PROFILE_REQUEST_FAILED: "Profile request failed",
+    AVATAR_TOO_LARGE: "Profile picture is too large",
+    AVATAR_UNSUPPORTED_TYPE: "Profile picture must be a JPG, PNG or WebP image",
+    CURRENT_PASSWORD_INCORRECT: "Current password is incorrect",
+    EMAIL_MANAGED_BY_PROVIDER: "The email of a Google account cannot be changed",
+    NO_LOCAL_PASSWORD: "This account has no password",
+    PASSWORD_UNCHANGED: "The new password must differ from the current one",
 } as const;
 
 // --- Real-time captioning (KAN-23) ---
@@ -98,6 +105,22 @@ export const LANGUAGE_STORAGE_KEY = "signum.language";
 export const PASSWORD_MIN_LENGTH = 8;
 export const NAME_MAX_LENGTH = 100;
 
+// --- User profile (KAN-41) ---
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type AvatarMimeType = (typeof AVATAR_MIME_TYPES)[number];
+/** Uploaded pictures are cropped to a square of this many pixels in the browser. */
+export const AVATAR_SIZE_PX = 256;
+
+/** Machine-readable reason of a refused profile request (`code` in the error body). */
+export const ProfileErrorCode = {
+    INVALID_CURRENT_PASSWORD: "INVALID_CURRENT_PASSWORD",
+    EMAIL_MANAGED_BY_PROVIDER: "EMAIL_MANAGED_BY_PROVIDER",
+    NO_LOCAL_PASSWORD: "NO_LOCAL_PASSWORD",
+    PASSWORD_UNCHANGED: "PASSWORD_UNCHANGED",
+} as const;
+export type ProfileErrorCode = (typeof ProfileErrorCode)[keyof typeof ProfileErrorCode];
+
 export const Language = {
     HY_AM: "hy-AM",
     HY_WM: "hy-WM",
@@ -116,6 +139,7 @@ export const AppRoute = {
     REGISTER: "/register",
     HISTORY: "/history",
     SETTINGS: "/settings",
+    PROFILE: "/profile",
 } as const;
 
 export const ApiRoute = {
@@ -123,6 +147,8 @@ export const ApiRoute = {
     REGISTER: "/api/auth/register",
     GOOGLE: "/api/auth/google",
     ME: "/api/users/me",
+    AVATAR: "/api/users/me/avatar",
+    PASSWORD: "/api/users/me/password",
     SESSIONS: "/api/sessions",
     CAPTIONS: "/api/captions",
 } as const;
@@ -130,7 +156,10 @@ export const ApiRoute = {
 export const HttpStatus = {
     BAD_REQUEST: 400,
     UNAUTHORIZED: 401,
+    FORBIDDEN: 403,
     NOT_FOUND: 404,
     CONFLICT: 409,
+    PAYLOAD_TOO_LARGE: 413,
+    UNSUPPORTED_MEDIA_TYPE: 415,
     SERVICE_UNAVAILABLE: 503,
 } as const;

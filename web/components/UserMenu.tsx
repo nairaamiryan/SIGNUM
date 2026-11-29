@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { History, LogOut, Settings } from "lucide-react";
+import { History, LogOut, Settings, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
@@ -55,6 +55,12 @@ export default function UserMenu({ user }: { user: AuthUser }) {
                     </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href={AppRoute.PROFILE}>
+                        <UserRound />
+                        {t("nav.profile")}
+                    </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                     <Link href={AppRoute.HISTORY}>
                         <History />

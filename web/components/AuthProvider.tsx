@@ -17,6 +17,13 @@ import {
     updateCurrentUser,
 } from "@/lib/authClient";
 import {
+    changePasswordRequest,
+    removeAvatarRequest,
+    updateProfileRequest,
+    uploadAvatarRequest,
+    type ProfileChanges,
+} from "@/lib/profileClient";
+import {
     clearSession,
     parseSession,
     readRawSession,
@@ -38,11 +45,22 @@ interface AuthContextValue {
     logout: () => void;
     /** Turns auto-save of recognized sentences on or off for the account. */
     setAutoSave: (enabled: boolean) => Promise<void>;
+    /** Changes name and/or email; the signed-in user is updated everywhere at once. */
+    updateProfile: (changes: ProfileChanges) => Promise<AuthUser>;
+    /** Uploads a (resized) picture as the profile picture. */
+    uploadAvatar: (image: Blob) => Promise<AuthUser>;
+    removeAvatar: () => Promise<AuthUser>;
+    changePassword: (values: { currentPassword: string; newPassword: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const subscribeNever = () => () => {};
+
+function requireToken(token: string | null): string {
+    if (!token) throw new Error("Not signed in");
+    return token;
+}
 
 async function login(values: LoginFormValues): Promise<AuthUser> {
     const session = await loginRequest(values);
@@ -114,6 +132,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 const updated = await updateCurrentUser(token, { autoSave: enabled });
                 saveSession({ token, user: updated });
             },
+            updateProfile: async (changes) => {
+                const updated = await updateProfileRequest(requireToken(token), changes);
+                saveSession({ token: requireToken(token), user: updated });
+                return updated;
+            },
+            uploadAvatar: async (image) => {
+                const updated = await uploadAvatarRequest(requireToken(token), image);
+                saveSession({ token: requireToken(token), user: updated });
+                return updated;
+            },
+            removeAvatar: async () => {
+                const updated = await removeAvatarRequest(requireToken(token));
+                saveSession({ token: requireToken(token), user: updated });
+                return updated;
+            },
+            changePassword: (values) => changePasswordRequest(requireToken(token), values),
         }),
         [hydrated, session, token],
     );
