@@ -27,8 +27,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional, Sequence
 
-from constants import NLP_CONTEXT_SENTENCES, NLP_MAX_WORDS_PER_GLOSS
-from nlp.prompt import SYSTEM_PROMPT, build_user_prompt
+from constants import (
+    DEFAULT_LANGUAGE,
+    NLP_CONTEXT_SENTENCES,
+    NLP_MAX_WORDS_PER_GLOSS,
+    SUPPORTED_LANGUAGES,
+)
+from nlp.prompt import build_system_prompt, build_user_prompt
 from nlp.providers import LLMError, LLMProvider, build_provider
 
 logger = logging.getLogger("gesture-service.nlp")
@@ -55,6 +60,8 @@ class SentenceResult:
     provider: Optional[str] = None
     model: Optional[str] = None
     latency_ms: int = 0
+    # Armenian variant of the sentence: "hy-WM" or "hy-AM" (KAN-43).
+    language: str = DEFAULT_LANGUAGE
 
     def to_message(self) -> dict[str, Any]:
         """The `sentence` WebSocket message (see the contract)."""
@@ -69,6 +76,7 @@ class SentenceResult:
             "provider": self.provider,
             "model": self.model,
             "latencyMs": self.latency_ms,
+            "language": self.language,
         }
 
 
@@ -88,12 +96,21 @@ class NLPService:
     def from_env(cls) -> "NLPService":
         return cls(build_provider())
 
-    async def generate(self, sequence: Any, context: Sequence[str] = ()) -> SentenceResult:
+    async def generate(
+        self, sequence: Any, context: Sequence[str] = (), language: Optional[str] = None
+    ) -> SentenceResult:
         """Async wrapper: the provider call blocks, so it runs in a worker
         thread and never stalls the WebSocket loop."""
-        return await asyncio.to_thread(self.generate_sync, sequence, list(context))
+        return await asyncio.to_thread(self.generate_sync, sequence, list(context), language)
 
-    def generate_sync(self, sequence: Any, context: Sequence[str] = ()) -> SentenceResult:
+    def generate_sync(
+        self, sequence: Any, context: Sequence[str] = (), language: Optional[str] = None
+    ) -> SentenceResult:
+        """`language` ("hy-WM" or "hy-AM") is the variant the sentence is written in;
+        by default the one the gloss sequence was recognized in (KAN-43)."""
+        language = language or getattr(sequence, "language", DEFAULT_LANGUAGE)
+        if language not in SUPPORTED_LANGUAGES:
+            raise ValueError(f"Unsupported language: {language}")
         started = time.monotonic()
         tokens = list(sequence.tokens)
         glosses = [t.gloss for t in tokens]
@@ -118,6 +135,7 @@ class NLPService:
                 provider=getattr(self.provider, "name", None),
                 model=getattr(self.provider, "model", None),
                 latency_ms=int((time.monotonic() - started) * 1000),
+                language=language,
             )
 
         if self.provider is None:
@@ -127,7 +145,7 @@ class NLPService:
         user_prompt = build_user_prompt(tokens, sequence.gaps, recent)
 
         try:
-            raw = self.provider.generate(SYSTEM_PROMPT, user_prompt)
+            raw = self.provider.generate(build_system_prompt(language), user_prompt)
             sentence, complete, omitted = self._parse(raw)
             self._validate(sentence, glosses, self.max_words_per_gloss)
         except LLMError as exc:

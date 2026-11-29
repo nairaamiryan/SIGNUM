@@ -8,6 +8,8 @@ import {
     makeAccountFormSchema,
     registerFormSchema,
     registerSchema,
+    captionSchema,
+    saveCaptionSchema,
     updateUserSchema,
 } from "./schemas";
 
@@ -170,5 +172,19 @@ describe("profile schemas", () => {
             confirmPassword: "same-pass1",
         });
         expect(same.error?.issues[0]?.message).toBe("profile.validation.passwordUnchanged");
+    });
+});
+
+describe("caption language", () => {
+    const base = { sessionId: "11111111-1111-4111-8111-111111111111", text: "T", glosses: ["A"] };
+
+    it("defaults to Western Armenian", () => {
+        expect(saveCaptionSchema.parse(base).language).toBe("hy-WM");
+        expect(captionSchema.parse({ text: "T", glosses: ["A"] }).language).toBe("hy-WM");
+    });
+
+    it("accepts both variants and rejects anything else", () => {
+        expect(saveCaptionSchema.parse({ ...base, language: "hy-AM" }).language).toBe("hy-AM");
+        expect(saveCaptionSchema.safeParse({ ...base, language: "en" }).success).toBe(false);
     });
 });

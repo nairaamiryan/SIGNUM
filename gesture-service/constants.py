@@ -128,3 +128,10 @@ LLM_TEMPERATURE = 0.2
 NLP_CONTEXT_SENTENCES = 3
 # A sentence longer than this many words per gloss (+4) is rejected as invented content.
 NLP_MAX_WORDS_PER_GLOSS = 3
+
+# --- Armenian language variants (KAN-43) ---
+# Western Armenian (classical orthography) and Eastern Armenian (reformed orthography).
+LANGUAGE_WESTERN = "hy-WM"
+LANGUAGE_EASTERN = "hy-AM"
+SUPPORTED_LANGUAGES = (LANGUAGE_WESTERN, LANGUAGE_EASTERN)
+DEFAULT_LANGUAGE = LANGUAGE_WESTERN

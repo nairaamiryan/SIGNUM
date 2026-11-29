@@ -81,7 +81,12 @@ class TestBackendPersistenceClient(unittest.TestCase):
         self.assertEqual(c_path, "/api/internal/sessions/sess-1/captions")
         self.assertEqual(
             c_payload,
-            {"text": "Բարև ձեզ։", "glosses": ["ԲԱՐԵՒ"], "confidence": 0.91},
+            {
+                "text": "Բարև ձեզ։",
+                "glosses": ["ԲԱՐԵՒ"],
+                "confidence": 0.91,
+                "language": "hy-WM",
+            },
         )
 
 
@@ -190,6 +195,9 @@ class TestEndToEndWebSocketPipeline(unittest.TestCase):
                 # 5. Restart resets session cleanly
                 ws.send_json({"type": "restart", "sessionId": session_id})
                 r1 = ws.receive_json()
+                # Messages of the finished utterance may still be in flight; skip them.
+                while not (r1["type"] == "lifecycle" and r1["phase"] == "terminated"):
+                    r1 = ws.receive_json()
                 r2 = ws.receive_json()
                 r3 = ws.receive_json()
                 self.assertEqual(r1["type"], "lifecycle")

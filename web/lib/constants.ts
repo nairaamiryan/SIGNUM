@@ -127,6 +127,8 @@ export const Language = {
 } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 export const DEFAULT_LANGUAGE: Language = Language.HY_AM;
+/** The variant recognition uses when the website did not say which one is selected. */
+export const DEFAULT_RECOGNITION_LANGUAGE: Language = Language.HY_WM;
 
 export const AuthProviderName = {
     LOCAL: "local",

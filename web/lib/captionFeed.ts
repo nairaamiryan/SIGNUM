@@ -10,6 +10,8 @@ import type {
 } from "./types";
 import {
     CAPTION_HISTORY_LIMIT,
+    DEFAULT_RECOGNITION_LANGUAGE,
+    type Language,
     LifecyclePhase as LifecyclePhaseMap,
     MAX_PARTIAL_GLOSSES,
     SentenceStatus as SentenceStatusMap,
@@ -43,6 +45,8 @@ export interface PartialGloss {
 export interface PendingUtterance {
     utteranceId: number;
     glosses: GlossToken[];
+    /** Armenian variant the signs are written in. */
+    language: Language;
 }
 
 /** A completed caption: the final sentence of one utterance. */
@@ -54,6 +58,8 @@ export interface CaptionEntry {
     glosses: string[];
     /** Average confidence of the recognized signs, or null when unknown. */
     confidence: number | null;
+    /** Armenian variant the sentence was recognized in; saved with the caption. */
+    language: Language;
 }
 
 export interface CaptionFeedState {
@@ -227,19 +233,22 @@ export function captionFeedReducer(
             };
 
         case "gloss_sequence": {
-            const { utteranceId, glosses } = action.message;
+            const { utteranceId, glosses, language } = action.message;
             const pending = state.pending.filter((p) => p.utteranceId !== utteranceId);
             return {
                 ...state,
                 // The utterance is complete: its live signs are replaced by
                 // the sentence that is being generated.
                 partials: [],
-                pending: [...pending, { utteranceId, glosses }],
+                pending: [
+                    ...pending,
+                    { utteranceId, glosses, language: language ?? DEFAULT_RECOGNITION_LANGUAGE },
+                ],
             };
         }
 
         case "sentence": {
-            const { utteranceId, text, status, warnings, glossText } = action.message;
+            const { utteranceId, text, status, warnings, glossText, language } = action.message;
             const known = state.pending.find((p) => p.utteranceId === utteranceId);
             const tokens = known?.glosses ?? [];
             const entry: CaptionEntry = {
@@ -252,6 +261,7 @@ export function captionFeedReducer(
                         ? tokens.map((g) => g.gloss)
                         : glossText.split(" ").filter(Boolean),
                 confidence: averageConfidence(tokens),
+                language: language ?? known?.language ?? DEFAULT_RECOGNITION_LANGUAGE,
             };
             return {
                 ...state,
@@ -274,6 +284,7 @@ export function captionFeedReducer(
                     warnings: [],
                     glosses,
                     confidence: averageConfidence(utterance.glosses),
+                    language: utterance.language,
                 });
             }
             return { ...state, pending: [], captions };

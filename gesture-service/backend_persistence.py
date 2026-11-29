@@ -85,6 +85,7 @@ class BackendPersistenceClient:
         text: str,
         glosses: list[str],
         confidence: Optional[float] = None,
+        language: str = "hy-WM",
     ) -> None:
         """Queue a finalized Armenian caption for persistence under the given session."""
         if not session_id or not text:
@@ -92,6 +93,8 @@ class BackendPersistenceClient:
         payload: dict = {
             "text": text,
             "glosses": list(glosses),
+            # The variant the sentence was recognized in; used later to pick a TTS voice.
+            "language": language,
         }
         if confidence is not None:
             payload["confidence"] = max(0.0, min(1.0, float(confidence)))

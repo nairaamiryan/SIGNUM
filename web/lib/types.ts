@@ -1,5 +1,6 @@
 import type { LandmarkFrame } from "./useHolisticLandmarks";
 import type {
+    Language,
     ConnectionState as ConnectionStateMap,
     GlossStatus as GlossStatusMap,
     LifecyclePhase as LifecyclePhaseMap,
@@ -51,6 +52,15 @@ export interface UseRecognitionSocketOptions {
 export interface ClientConnectMessage {
     type: "connect";
     sessionId: string;
+    /** The Armenian variant selected on the website. */
+    language: Language;
+}
+
+// Sent when the user switches the language while a session is open (KAN-43).
+export interface ClientLanguageMessage {
+    type: "language";
+    sessionId: string;
+    language: Language;
 }
 
 export interface ClientLandmarksMessage {
@@ -83,6 +93,7 @@ export interface ClientRestartMessage {
 
 export type ClientMessage =
     | ClientConnectMessage
+    | ClientLanguageMessage
     | ClientLandmarksMessage
     | ClientFinalizeMessage
     | ClientRepeatMessage
@@ -160,6 +171,8 @@ export interface ServerGlossSequenceMessage {
     startMs: number;
     endMs: number;
     boundary: string;
+    /** Armenian variant the glosses are written in. */
+    language?: Language;
 }
 
 // Sent after the gloss sequence: the Armenian sentence from the NLP layer.
@@ -173,10 +186,19 @@ export interface ServerSentenceMessage {
     warnings: string[];
     provider: string | null;
     model: string | null;
+    /** Armenian variant the sentence is written in. */
+    language?: Language;
     latencyMs: number;
 }
 
+// Confirms the Armenian variant the session now uses.
+export interface ServerLanguageMessage {
+    type: "language";
+    language: Language;
+}
+
 export type ServerMessage =
+    | ServerLanguageMessage
     | ServerCaptionMessage
     | ServerPartialCaptionMessage
     | ServerStateMessage
@@ -212,6 +234,8 @@ export interface SavedCaption {
     confidence: number | null;
     /** True when the language model formed the sentence, false for raw glosses. */
     isNlpGenerated: boolean;
+    /** Armenian variant the sentence was recognized in; selects the TTS voice. */
+    language: Language;
     isFavorite: boolean;
     savedAt: string | null;
     createdAt: string;

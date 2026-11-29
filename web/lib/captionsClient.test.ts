@@ -11,7 +11,7 @@ import {
     updateSavedCaptionRequest,
     type HistoryFilters,
 } from "./captionsClient";
-import { ApiRoute, ExportFormat, NlpFilter } from "./constants";
+import { ApiRoute, ExportFormat, Language, NlpFilter } from "./constants";
 
 const filters: HistoryFilters = {
     page: 1,
@@ -81,7 +81,13 @@ describe("history query", () => {
 describe("saved captions requests", () => {
     it("saves a caption with the token", async () => {
         const fetchMock = mockFetch(201, { id: "c1" });
-        const body = { sessionId: "s", text: "T", glosses: ["A"], isNlpGenerated: true };
+        const body = {
+            sessionId: "s",
+            text: "T",
+            glosses: ["A"],
+            isNlpGenerated: true,
+            language: Language.HY_AM,
+        };
 
         await saveCaptionRequest("jwt", body);
 

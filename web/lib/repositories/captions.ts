@@ -6,7 +6,7 @@ export async function listCaptions(sessionId: string) {
 
 export async function createCaption(
     sessionId: string,
-    data: { text: string; glosses: string[]; confidence?: number },
+    data: { text: string; glosses: string[]; confidence?: number; language?: string },
 ) {
     return Caption.create({ sessionId, ...data });
 }

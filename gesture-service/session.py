@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass, field
 from enum import Enum
 
-from constants import SESSION_IDLE_TIMEOUT_SECONDS
+from constants import DEFAULT_LANGUAGE, SESSION_IDLE_TIMEOUT_SECONDS
 from continuous import ContinuousGestureProcessor
 from edge_cases import EdgeCaseGuard
 from gloss_sequence import GlossSequenceProcessor
@@ -33,6 +33,8 @@ class Session:
     buffer: LandmarkBuffer = field(default_factory=LandmarkBuffer)
     spotter: HeuristicGestureSpotter = field(default_factory=HeuristicGestureSpotter)
     last_activity: float = field(default_factory=time.monotonic)
+    # Armenian variant of this session: "hy-WM" (default) or "hy-AM" (KAN-43).
+    language: str = DEFAULT_LANGUAGE
     # Earlier sentences of this session; context for the NLP layer (KAN-19).
     sentence_context: list[str] = field(default_factory=list)
     # Frames of the most recently classified segment for `repeat` (KAN-24).
@@ -47,9 +49,14 @@ class Session:
 
     def __post_init__(self) -> None:
         # Gloss sequence processor bound to this session (KAN-18).
-        self.gloss_sequence = GlossSequenceProcessor(self.session_id)
+        self.gloss_sequence = GlossSequenceProcessor(self.session_id, language=self.language)
         # Continuous processor shares the session's spotter (KAN-25).
         self.continuous = ContinuousGestureProcessor(self.spotter)
+
+    def set_language(self, language: str) -> None:
+        """Switches the Armenian variant; glosses of the open utterance follow it."""
+        self.language = language
+        self.gloss_sequence.set_language(language)
 
     def touch(self) -> None:
         """Marks the session as recently active."""
@@ -91,9 +98,7 @@ class SessionRegistry:
 
     def cleanup_stale(self, timeout_seconds: float = SESSION_IDLE_TIMEOUT_SECONDS) -> int:
         """Remove sessions that have been idle longer than `timeout_seconds`."""
-        stale_ids = [
-            sid for sid, sess in self._sessions.items() if sess.is_stale(timeout_seconds)
-        ]
+        stale_ids = [sid for sid, sess in self._sessions.items() if sess.is_stale(timeout_seconds)]
         for sid in stale_ids:
             self._sessions.pop(sid, None)
         return len(stale_ids)

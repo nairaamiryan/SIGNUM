@@ -2,6 +2,7 @@
 
 import { useRef, useCallback, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { normalizeLanguage } from "./language";
 import type {
     ClientMessage,
     ServerMessage,
@@ -33,7 +34,10 @@ export function useRecognitionSocket({
     onSentence,
     onError,
 }: UseRecognitionSocketOptions) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    // The Armenian variant selected in the language switcher (KAN-43).
+    const language = normalizeLanguage(i18n.language);
+    const languageRef = useRef(language);
 
     const socketRef = useRef<WebSocket | null>(null);
     const sessionIdRef = useRef<string | null>(null);
@@ -109,7 +113,12 @@ export function useRecognitionSocket({
 
                 if (sessionIdRef.current) {
                     socket.send(
-                        JSON.stringify({ type: "connect", sessionId: sessionIdRef.current }),
+                        JSON.stringify({
+                            type: "connect",
+                            sessionId: sessionIdRef.current,
+                            // The server writes signs and sentences in this variant.
+                            language: languageRef.current,
+                        }),
                     );
                 }
             };
@@ -166,11 +175,7 @@ export function useRecognitionSocket({
                             );
                             break;
                         case "partial_caption":
-                            onPartialCaption?.(
-                                message.text,
-                                message.gloss,
-                                message.confidence,
-                            );
+                            onPartialCaption?.(message.text, message.gloss, message.confidence);
                             break;
                         case "unrecognized":
                             onUnrecognized?.();
@@ -189,6 +194,9 @@ export function useRecognitionSocket({
                             break;
                         case "sentence":
                             onSentence?.(message);
+                            break;
+                        case "language":
+                            // Confirmation of the variant; nothing to do.
                             break;
                         case "error":
                             onError?.(message.message);
@@ -219,6 +227,17 @@ export function useRecognitionSocket({
     useEffect(() => {
         openSocketRef.current = openSocket;
     }, [openSocket]);
+
+    // Tell the open session when the user switches language; a session that opens
+    // later gets the current language with its "connect" message.
+    useEffect(() => {
+        languageRef.current = language;
+        if (socketRef.current?.readyState === WebSocket.OPEN && sessionIdRef.current) {
+            socketRef.current.send(
+                JSON.stringify({ type: "language", sessionId: sessionIdRef.current, language }),
+            );
+        }
+    }, [language]);
 
     const connect = useCallback(
         (explicitSessionId?: string) => {

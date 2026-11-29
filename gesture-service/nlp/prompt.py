@@ -10,12 +10,32 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
+from constants import DEFAULT_LANGUAGE, LANGUAGE_EASTERN, LANGUAGE_WESTERN
+
 ARMENIAN_FULL_STOP = "։"
 MISSING_MARKER = "[MISSING]"
 UNCERTAIN_MARKER = "(uncertain)"
 AMBIGUOUS_MARKER = "(ambiguous"
 
-SYSTEM_PROMPT = f"""You convert a sequence of recognized Armenian Sign Language glosses into ONE grammatically correct Armenian sentence.
+# What the model must write for each Armenian variant (KAN-43).
+VARIANT_RULES = {
+    LANGUAGE_WESTERN: (
+        "Write in WESTERN Armenian (hy-WM): classical (Mesropian) orthography and Western "
+        "Armenian grammar and vocabulary. For example: the present tense is formed with the "
+        "particle \u056f\u055a (\u056f\u055a\u0578\u0582\u0566\u0565\u0574), the "
+        'sound "ev" is written \u0565\u0582 (not \u0587), and the ending is '
+        "\u056b\u0582\u0576 (not \u0575\u0578\u0582\u0576). "
+        "Do not use the reformed (Eastern Armenian) spelling or grammar."
+    ),
+    LANGUAGE_EASTERN: (
+        "Write in EASTERN Armenian (hy-AM): reformed orthography and Eastern Armenian "
+        "grammar and vocabulary. For example: the present tense is formed with the participle "
+        "and the auxiliary verb (\u0578\u0582\u0566\u0578\u0582\u0574 \u0565\u0574). "
+        "Do not use the classical (Western Armenian) spelling or grammar."
+    ),
+}
+
+_SYSTEM_TEMPLATE = f"""You convert a sequence of recognized Armenian Sign Language glosses into ONE grammatically correct Armenian sentence.
 
 Rules:
 1. Express only what the glosses say. Never add names, numbers, places, times, negation, or any fact that is not in the glosses.
@@ -25,8 +45,21 @@ Rules:
 5. A gloss marked {AMBIGUOUS_MARKER}: ...) has multiple close candidate signs. Use the surrounding glosses and conversation context to pick the candidate that fits best; if none fits, leave it out and list it in "omitted".
 6. "Context" holds earlier sentences of the same conversation. Use it only to resolve ambiguity (for example who is speaking, or the tense). Never copy it and never continue it.
 7. Write the sentence in Armenian script and end it with the Armenian full stop "{ARMENIAN_FULL_STOP}" (or a question mark if the glosses clearly ask a question).
-8. Answer with a single JSON object and nothing else, in exactly this shape:
+8. __VARIANT__
+9. Answer with a single JSON object and nothing else, in exactly this shape:
 {{"sentence": "<Armenian sentence>", "complete": true or false, "omitted": ["<gloss left out>", ...]}}"""
+
+
+def build_system_prompt(language: str = DEFAULT_LANGUAGE) -> str:
+    """The system prompt for the Armenian variant (hy-WM or hy-AM) of the session."""
+    rule = VARIANT_RULES.get(language)
+    if rule is None:
+        raise ValueError(f"Unsupported language: {language}")
+    return _SYSTEM_TEMPLATE.replace("__VARIANT__", rule)
+
+
+# The prompt for the default variant (Western Armenian).
+SYSTEM_PROMPT = build_system_prompt(DEFAULT_LANGUAGE)
 
 
 def build_user_prompt(tokens: Sequence[Any], gaps: Sequence[int], context: Sequence[str]) -> str:
