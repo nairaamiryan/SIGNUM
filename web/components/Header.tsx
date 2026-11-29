@@ -5,6 +5,7 @@ import { Hand } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/components/AuthProvider";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeSwitcher from "@/components/ThemeSwitcher";
 import UserMenu from "@/components/UserMenu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,7 @@ export default function Header() {
 
                 <nav className="flex items-center gap-1 sm:gap-2">
                     <LanguageSwitcher />
+                    <ThemeSwitcher />
 
                     {status === "loading" && <Skeleton className="size-9 rounded-full" />}
 

@@ -1,12 +1,15 @@
 "use client";
 
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useTheme } from "@/components/ThemeProvider";
 
 /** App-wide toast host. Notifications are created with `toast.success(...)` from "sonner". */
 function Toaster(props: ToasterProps) {
+    const { resolvedTheme } = useTheme();
+
     return (
         <Sonner
-            theme="system"
+            theme={resolvedTheme}
             position="top-center"
             className="toaster group"
             style={

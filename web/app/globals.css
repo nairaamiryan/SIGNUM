@@ -3,8 +3,12 @@
 /*
  * Design tokens. The names follow the shadcn/ui convention so that the base
  * components in components/ui/ can be used (and extended) unchanged.
- * Light values live in :root, dark values follow the system preference.
+ * Light values live in :root; dark values live in .dark. The class is set by
+ * ThemeProvider (and the inline script in layout.tsx before first paint), so a
+ * manual choice overrides the OS prefers-color-scheme setting.
  */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
     --radius: 0.75rem;
 
@@ -43,42 +47,47 @@
     --ring: oklch(0.58 0.17 265);
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --background: oklch(0.15 0.015 265);
-        --foreground: oklch(0.96 0.005 265);
+/* Native controls (scrollbars, form fields) follow the active theme. */
+:root {
+    color-scheme: light;
+}
 
-        --card: oklch(0.19 0.018 265);
-        --card-foreground: oklch(0.96 0.005 265);
+.dark {
+    color-scheme: dark;
 
-        --popover: oklch(0.21 0.02 265);
-        --popover-foreground: oklch(0.96 0.005 265);
+    --background: oklch(0.15 0.015 265);
+    --foreground: oklch(0.96 0.005 265);
 
-        --primary: oklch(0.7 0.15 265);
-        --primary-foreground: oklch(0.15 0.03 265);
+    --card: oklch(0.19 0.018 265);
+    --card-foreground: oklch(0.96 0.005 265);
 
-        --secondary: oklch(0.26 0.02 265);
-        --secondary-foreground: oklch(0.96 0.005 265);
+    --popover: oklch(0.21 0.02 265);
+    --popover-foreground: oklch(0.96 0.005 265);
 
-        --muted: oklch(0.26 0.02 265);
-        --muted-foreground: oklch(0.72 0.02 265);
+    --primary: oklch(0.7 0.15 265);
+    --primary-foreground: oklch(0.15 0.03 265);
 
-        --accent: oklch(0.3 0.04 265);
-        --accent-foreground: oklch(0.96 0.005 265);
+    --secondary: oklch(0.26 0.02 265);
+    --secondary-foreground: oklch(0.96 0.005 265);
 
-        --destructive: oklch(0.65 0.2 27);
-        --destructive-foreground: oklch(0.15 0.02 27);
+    --muted: oklch(0.26 0.02 265);
+    --muted-foreground: oklch(0.72 0.02 265);
 
-        --success: oklch(0.7 0.14 160);
-        --success-foreground: oklch(0.15 0.03 160);
+    --accent: oklch(0.3 0.04 265);
+    --accent-foreground: oklch(0.96 0.005 265);
 
-        --warning: oklch(0.8 0.14 80);
-        --warning-foreground: oklch(0.2 0.05 70);
+    --destructive: oklch(0.65 0.2 27);
+    --destructive-foreground: oklch(0.15 0.02 27);
 
-        --border: oklch(0.3 0.02 265);
-        --input: oklch(0.33 0.025 265);
-        --ring: oklch(0.68 0.15 265);
-    }
+    --success: oklch(0.7 0.14 160);
+    --success-foreground: oklch(0.15 0.03 160);
+
+    --warning: oklch(0.8 0.14 80);
+    --warning-foreground: oklch(0.2 0.05 70);
+
+    --border: oklch(0.3 0.02 265);
+    --input: oklch(0.33 0.025 265);
+    --ring: oklch(0.68 0.15 265);
 }
 
 @theme inline {
