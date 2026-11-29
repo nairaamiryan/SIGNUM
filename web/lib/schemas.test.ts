@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { googleAuthSchema, loginFormSchema, registerFormSchema, registerSchema } from "./schemas";
+import {
+    changePasswordFormSchema,
+    changePasswordSchema,
+    googleAuthSchema,
+    isStrongPassword,
+    loginFormSchema,
+    makeAccountFormSchema,
+    registerFormSchema,
+    registerSchema,
+    updateUserSchema,
+} from "./schemas";
 
 const validRegistration = {
     name: "Naira",
@@ -75,5 +85,90 @@ describe("API schemas", () => {
         expect(googleAuthSchema.safeParse({}).success).toBe(false);
         expect(googleAuthSchema.safeParse({ credential: "" }).success).toBe(false);
         expect(googleAuthSchema.safeParse({ credential: "token" }).success).toBe(true);
+    });
+});
+
+describe("isStrongPassword", () => {
+    it("needs the minimum length, a letter and a digit", () => {
+        expect(isStrongPassword("abc12345")).toBe(true);
+        expect(isStrongPassword("Գաղտնաբառ1")).toBe(true);
+        expect(isStrongPassword("abc1234")).toBe(false);
+        expect(isStrongPassword("abcdefgh")).toBe(false);
+        expect(isStrongPassword("12345678")).toBe(false);
+    });
+});
+
+describe("profile schemas", () => {
+    it("accepts a name, an email or the auto-save flag, but not an empty update", () => {
+        expect(updateUserSchema.safeParse({ name: " Naira " }).data?.name).toBe("Naira");
+        expect(updateUserSchema.safeParse({ email: "new@example.com" }).success).toBe(true);
+        expect(updateUserSchema.safeParse({ autoSave: true }).success).toBe(true);
+        expect(updateUserSchema.safeParse({}).success).toBe(false);
+        expect(updateUserSchema.safeParse({ currentPassword: "x" }).success).toBe(false);
+        expect(updateUserSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
+        expect(updateUserSchema.safeParse({ name: "   " }).success).toBe(false);
+    });
+
+    it("checks the strength of the new password on the server", () => {
+        expect(
+            changePasswordSchema.safeParse({ currentPassword: "old", newPassword: "weakpass" })
+                .success,
+        ).toBe(false);
+        expect(
+            changePasswordSchema.safeParse({ currentPassword: "old", newPassword: "strong123" })
+                .success,
+        ).toBe(true);
+    });
+
+    it("requires the current password only when a password account changes its email", () => {
+        const schema = makeAccountFormSchema("a@b.am", true);
+        const same = schema.safeParse({ name: "N", email: "a@b.am", currentPassword: "" });
+        expect(same.success).toBe(true);
+
+        const changed = schema.safeParse({ name: "N", email: "c@d.am", currentPassword: "" });
+        expect(changed.success).toBe(false);
+        expect(changed.error?.issues[0]).toMatchObject({
+            path: ["currentPassword"],
+            message: "profile.validation.currentPasswordRequired",
+        });
+        expect(
+            schema.safeParse({ name: "N", email: "c@d.am", currentPassword: "pw" }).success,
+        ).toBe(true);
+    });
+
+    it("never asks for a password when the email is read-only", () => {
+        const schema = makeAccountFormSchema("a@b.am", false);
+        expect(schema.safeParse({ name: "N", email: "a@b.am", currentPassword: "" }).success).toBe(
+            true,
+        );
+    });
+
+    it("validates the change-password form", () => {
+        const valid = {
+            currentPassword: "old-pass1",
+            newPassword: "new-pass2",
+            confirmPassword: "new-pass2",
+        };
+        expect(changePasswordFormSchema.safeParse(valid).success).toBe(true);
+
+        const weak = changePasswordFormSchema.safeParse({
+            ...valid,
+            newPassword: "newpasswd",
+            confirmPassword: "newpasswd",
+        });
+        expect(weak.error?.issues[0]?.message).toBe("profile.validation.passwordWeak");
+
+        const mismatch = changePasswordFormSchema.safeParse({ ...valid, confirmPassword: "x" });
+        expect(mismatch.error?.issues[0]).toMatchObject({
+            path: ["confirmPassword"],
+            message: "auth.validation.passwordsMismatch",
+        });
+
+        const same = changePasswordFormSchema.safeParse({
+            currentPassword: "same-pass1",
+            newPassword: "same-pass1",
+            confirmPassword: "same-pass1",
+        });
+        expect(same.error?.issues[0]?.message).toBe("profile.validation.passwordUnchanged");
     });
 });
