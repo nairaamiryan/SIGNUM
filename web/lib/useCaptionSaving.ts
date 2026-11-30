@@ -61,6 +61,8 @@ export function useCaptionSaving({ captions, autoSave, getSession }: Options) {
                     glosses: entry.glosses,
                     confidence: entry.confidence,
                     isNlpGenerated: entry.status !== SentenceStatus.FALLBACK,
+                    // The language it was recognized in, not the one selected now.
+                    language: entry.language,
                 });
                 setStates((current) => ({ ...current, [entry.id]: SaveState.SAVED }));
                 if (!silent) toast.success(t("save.success"));

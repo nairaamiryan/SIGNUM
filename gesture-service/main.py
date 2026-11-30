@@ -23,7 +23,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend_log_handler import BackendLogHandler
 from backend_persistence import BackendPersistenceClient
-from classification import ClassificationResult, classify_segment
+from classification import (
+    ClassificationResult,
+    classify_segment,
+    localize_result,
+    normalize_language,
+)
+from constants import SUPPORTED_LANGUAGES
 from edge_cases import EdgeWarning, EdgeWarningCode
 from gloss_sequence import BOUNDARY_FINALIZE, BOUNDARY_PAUSE, GlossSequence
 from landmark_buffer import LandmarkFrame
@@ -80,9 +86,7 @@ async def send_state(websocket: WebSocket, state: RecognitionState) -> None:
     await websocket.send_text(json.dumps({"type": "state", "state": state.value}))
 
 
-async def send_lifecycle(
-    websocket: WebSocket, session_id: str, update: LifecycleUpdate
-) -> None:
+async def send_lifecycle(websocket: WebSocket, session_id: str, update: LifecycleUpdate) -> None:
     """Send a `lifecycle` update to keep frontend and pipeline in sync (KAN-26)."""
     await websocket.send_text(json.dumps(update.to_message(session_id)))
 
@@ -135,13 +139,22 @@ def build_partial_caption_payload(result: ClassificationResult) -> dict:
     return payload
 
 
+async def send_language(websocket: WebSocket, session) -> None:
+    """Tell the client which Armenian variant the session now uses (KAN-43)."""
+    await websocket.send_text(json.dumps({"type": "language", "language": session.language}))
+
+
 async def emit_classification_result(
     websocket: WebSocket,
     session_id: str,
     result: ClassificationResult | None,
     context_label: str,
+    language: str | None = None,
 ) -> None:
-    """Send either `unrecognized` or `caption` over the WebSocket and log the result."""
+    """Send either `unrecognized` or `caption` over the WebSocket and log the result.
+    The glosses are written in `language` (the session's variant, KAN-43)."""
+    if result is not None and language:
+        result = localize_result(result, language)
     if result is None:
         await websocket.send_text(json.dumps({"type": "unrecognized"}))
         return
@@ -174,16 +187,20 @@ async def send_gloss_sequence(websocket: WebSocket, sequence: GlossSequence) -> 
 async def send_sentence(websocket: WebSocket, session, sequence: GlossSequence) -> None:
     """Generate the Armenian sentence of a finished utterance (KAN-19) and send it."""
     try:
-        result = await nlp_service.generate(sequence, list(session.sentence_context))
+        result = await nlp_service.generate(
+            sequence, list(session.sentence_context), sequence.language
+        )
         if result.status != SentenceStatus.FALLBACK:
             session.remember_sentence(result.text)
-        gloss_list = [t.gloss for t in sequence.glosses]
+        gloss_list = [t.gloss for t in sequence.tokens]
         avg_conf = (
-            sum(t.confidence for t in sequence.glosses) / len(sequence.glosses)
-            if sequence.glosses
+            sum(t.confidence for t in sequence.tokens) / len(sequence.tokens)
+            if sequence.tokens
             else None
         )
-        persistence.record_caption(sequence.session_id, result.text, gloss_list, avg_conf)
+        persistence.record_caption(
+            sequence.session_id, result.text, gloss_list, avg_conf, result.language
+        )
         await websocket.send_text(json.dumps(result.to_message()))
     except Exception:
         # For example the socket closed while the model was answering.
@@ -249,6 +266,8 @@ async def recognition_socket(websocket: WebSocket):
             session.touch()
 
             if msg_type == "connect":
+                # The variant the user selected on the website; Western Armenian by default.
+                session.set_language(normalize_language(message.get("language")))
                 session.state = RecognitionState.LISTENING
                 logger.info(
                     "Session %s connected and set to LISTENING (client: %s)",
@@ -260,6 +279,23 @@ async def recognition_socket(websocket: WebSocket):
                 await send_lifecycle(
                     websocket, session_id, session.lifecycle.current_update(changed=True)
                 )
+
+            elif msg_type == "language":
+                # The user switched the language on the website (KAN-43).
+                requested = message.get("language")
+                if requested not in SUPPORTED_LANGUAGES:
+                    await websocket.send_text(
+                        json.dumps({"type": "error", "message": "Unsupported language"})
+                    )
+                    continue
+                session.set_language(requested)
+                logger.info(
+                    "Session %s language set to %s",
+                    session_id,
+                    requested,
+                    extra={"session_id": session_id, "audit": True},
+                )
+                await send_language(websocket, session)
 
             elif msg_type == "landmarks":
                 if session.state != RecognitionState.LISTENING:
@@ -307,9 +343,11 @@ async def recognition_socket(websocket: WebSocket):
                             continue
 
                         if sr.is_partial:
-                            await websocket.send_text(
-                                json.dumps(build_partial_caption_payload(sr.result))
-                            )
+                            partial = localize_result(sr.result, session.language)
+                            if partial is not None:
+                                await websocket.send_text(
+                                    json.dumps(build_partial_caption_payload(partial))
+                                )
                             continue
 
                         # Final result for a completed segment
@@ -323,7 +361,11 @@ async def recognition_socket(websocket: WebSocket):
                             segment.frames[-1].timestamp,
                         )
                         await emit_classification_result(
-                            websocket, session_id, seg_result, "Gesture classified"
+                            websocket,
+                            session_id,
+                            seg_result,
+                            "Gesture classified",
+                            session.language,
                         )
                         if closed is not None:
                             await publish_gloss_sequence(websocket, session, closed)
@@ -373,7 +415,7 @@ async def recognition_socket(websocket: WebSocket):
                     repeat_frames[-1].timestamp,
                 )
                 await emit_classification_result(
-                    websocket, session_id, repeat_result, "Repeat classified"
+                    websocket, session_id, repeat_result, "Repeat classified", session.language
                 )
                 if closed is not None:
                     await publish_gloss_sequence(websocket, session, closed)
@@ -393,14 +435,10 @@ async def recognition_socket(websocket: WebSocket):
                 )
 
             elif msg_type == "finalize":
-                await send_lifecycle(
-                    websocket, session_id, session.lifecycle.on_manual_finalize()
-                )
+                await send_lifecycle(websocket, session_id, session.lifecycle.on_manual_finalize())
                 if session.buffer.is_empty:
                     await websocket.send_text(json.dumps({"type": "unrecognized"}))
-                    await send_lifecycle(
-                        websocket, session_id, session.lifecycle.on_finalized()
-                    )
+                    await send_lifecycle(websocket, session_id, session.lifecycle.on_finalized())
                     continue
 
                 session.state = RecognitionState.PROCESSING
@@ -435,7 +473,7 @@ async def recognition_socket(websocket: WebSocket):
                     )
 
                     await emit_classification_result(
-                        websocket, session_id, result, "Finalize classified"
+                        websocket, session_id, result, "Finalize classified", session.language
                     )
 
                     # Finalize ends the utterance: send the structured gloss sequence.
@@ -448,9 +486,7 @@ async def recognition_socket(websocket: WebSocket):
 
                     session.reset()
                     await send_state(websocket, session.state)
-                    await send_lifecycle(
-                        websocket, session_id, session.lifecycle.on_finalized()
-                    )
+                    await send_lifecycle(websocket, session_id, session.lifecycle.on_finalized())
                 except Exception:
                     await recover_from_service_error(websocket, session, session_id, "finalize")
 

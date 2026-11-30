@@ -242,3 +242,30 @@ describe("recognition state", () => {
         expect(restarted.warning).toBeNull();
     });
 });
+
+describe("language variant", () => {
+    it("keeps the language of the signs and of the sentence", () => {
+        let state = run({
+            type: "gloss_sequence",
+            message: { ...glossSequence(1), language: "hy-AM" },
+        });
+        expect(state.pending[0].language).toBe("hy-AM");
+
+        state = reduce(state, { type: "sentence", message: sentence(1, "Ես ջուր եմ ուզում։") });
+        expect(state.captions[0].language).toBe("hy-AM");
+
+        state = reduce(state, {
+            type: "sentence",
+            message: { ...sentence(2), language: "hy-WM" },
+        });
+        expect(state.captions[0].language).toBe("hy-WM");
+    });
+
+    it("defaults to Western Armenian and keeps the language on fallback", () => {
+        let state = run({ type: "gloss_sequence", message: glossSequence(1) });
+        expect(state.pending[0].language).toBe("hy-WM");
+
+        state = reduce(state, { type: "pending_timeout" });
+        expect(state.captions[0].language).toBe("hy-WM");
+    });
+});

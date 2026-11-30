@@ -76,7 +76,9 @@ export default function HistoryItem({
                             autoFocus
                         />
                     ) : (
-                        <p className="break-words text-base">{item.text}</p>
+                        <p lang={item.language} className="break-words text-base">
+                            {item.text}
+                        </p>
                     )}
 
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -86,6 +88,9 @@ export default function HistoryItem({
                             className="px-2 py-0 text-[10px]"
                         >
                             {item.isNlpGenerated ? t("history.badge.nlp") : t("history.badge.raw")}
+                        </Badge>
+                        <Badge variant="outline" className="px-2 py-0 text-[10px]">
+                            {t(`language.${item.language}`)}
                         </Badge>
                     </div>
                 </div>

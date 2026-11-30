@@ -1,6 +1,11 @@
 import { Op, type Model } from "sequelize";
 import { Caption, RecognitionSession, RecognizedGesture } from "@/lib/db";
-import { EXPORT_MAX_ITEMS, NlpFilter } from "@/lib/constants";
+import {
+    DEFAULT_RECOGNITION_LANGUAGE,
+    EXPORT_MAX_ITEMS,
+    Language,
+    NlpFilter,
+} from "@/lib/constants";
 import type { HistoryFilterQuery, HistoryQuery, SaveCaptionInput } from "@/lib/schemas";
 
 // Saved captions are the captions a user chose to keep (or auto-saved). Every
@@ -15,6 +20,8 @@ export interface SavedCaptionDto {
     glosses: string[];
     confidence: number | null;
     isNlpGenerated: boolean;
+    /** Armenian variant the sentence was recognized in: "hy-WM" or "hy-AM". */
+    language: Language;
     isFavorite: boolean;
     savedAt: string | null;
     createdAt: string;
@@ -42,6 +49,7 @@ export function toSavedCaptionDto(row: Model): SavedCaptionDto {
         glosses: (c.glosses as string[]) ?? [],
         confidence: (c.confidence as number | null) ?? null,
         isNlpGenerated: Boolean(c.isNlpGenerated),
+        language: (c.language as Language | undefined) ?? DEFAULT_RECOGNITION_LANGUAGE,
         isFavorite: Boolean(c.isFavorite),
         savedAt: iso(c.savedAt),
         createdAt: iso(c.createdAt) ?? "",
@@ -96,6 +104,7 @@ export async function saveCaption(userId: string, input: SaveCaptionInput): Prom
             isSaved: true,
             savedAt: new Date(),
             isNlpGenerated: input.isNlpGenerated,
+            language: input.language,
         });
         return { caption: toSavedCaptionDto(existing), created: false };
     }
@@ -107,6 +116,7 @@ export async function saveCaption(userId: string, input: SaveCaptionInput): Prom
         glosses: input.glosses,
         confidence: input.confidence ?? null,
         isNlpGenerated: input.isNlpGenerated,
+        language: input.language,
         isSaved: true,
         savedAt: new Date(),
     });

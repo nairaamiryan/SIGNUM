@@ -33,12 +33,14 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from constants import (
+    DEFAULT_LANGUAGE,
     GLOSS_ACCEPT_CONFIDENCE,
     GLOSS_MAX_SEQUENCE_LENGTH,
     GLOSS_MIN_CONFIDENCE,
     GLOSS_REPEAT_WINDOW_MS,
     GLOSS_UTTERANCE_PAUSE_MS,
 )
+from spoter.label_map import localize_gloss
 
 logger = logging.getLogger("gesture-service.gloss_sequence")
 
@@ -89,6 +91,8 @@ class GlossSequence:
     # means after the last token).
     gaps: list[int] = field(default_factory=list)
     boundary: str = BOUNDARY_FINALIZE
+    # Armenian variant the glosses are written in (KAN-43).
+    language: str = DEFAULT_LANGUAGE
 
     @property
     def start_ms(self) -> int:
@@ -114,6 +118,7 @@ class GlossSequence:
             "startMs": self.start_ms,
             "endMs": self.end_ms,
             "boundary": self.boundary,
+            "language": self.language,
         }
 
 
@@ -129,8 +134,10 @@ class GlossSequenceProcessor:
         repeat_window_ms: int = GLOSS_REPEAT_WINDOW_MS,
         pause_ms: int = GLOSS_UTTERANCE_PAUSE_MS,
         max_length: int = GLOSS_MAX_SEQUENCE_LENGTH,
+        language: str = DEFAULT_LANGUAGE,
     ) -> None:
         self.session_id = session_id
+        self.language = language
         self.min_confidence = min_confidence
         self.accept_confidence = accept_confidence
         self.repeat_window_ms = repeat_window_ms
@@ -146,6 +153,14 @@ class GlossSequenceProcessor:
     def has_pending(self) -> bool:
         """True while an utterance is open (has tokens or gaps)."""
         return bool(self._tokens or self._gaps)
+
+    def set_language(self, language: str) -> None:
+        """Rewrites the glosses of the open utterance in the new language variant."""
+        self.language = language
+        for token in self._tokens:
+            token.gloss = localize_gloss(token.gloss, language)
+            for candidate in token.candidates:
+                candidate["gloss"] = localize_gloss(candidate["gloss"], language)
 
     # ------------------------------------------------------------------ input
 
@@ -165,11 +180,17 @@ class GlossSequenceProcessor:
         if self._last_activity_ms is None or end > self._last_activity_ms:
             self._last_activity_ms = end
 
-        glosses = [g for g in (getattr(result, "gloss", None) or []) if g and g.strip()]
+        glosses = [
+            localize_gloss(g, self.language)
+            for g in (getattr(result, "gloss", None) or [])
+            if g and g.strip()
+        ]
         confidence = float(getattr(result, "confidence", 0.0) or 0.0)
         is_ambiguous = bool(getattr(result, "is_ambiguous", False))
         raw_candidates = getattr(result, "candidates", None) or []
         candidates = [c.to_dict() if hasattr(c, "to_dict") else dict(c) for c in raw_candidates]
+        for candidate in candidates:
+            candidate["gloss"] = localize_gloss(candidate["gloss"], self.language)
 
         if not glosses or confidence < self.min_confidence:
             self._add_gap()
@@ -225,6 +246,7 @@ class GlossSequenceProcessor:
             tokens=tokens,
             gaps=gaps,
             boundary=reason,
+            language=self.language,
         )
         logger.info(
             "Utterance %d closed (%s): %d glosses, %d gaps: %s",

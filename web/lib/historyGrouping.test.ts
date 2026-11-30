@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Language } from "./constants";
 import { groupHistory } from "./historyGrouping";
 import type { SavedCaption } from "./types";
 
@@ -13,6 +14,7 @@ function caption(id: string, savedAt: Date, isFavorite = false): SavedCaption {
         glosses: [],
         confidence: null,
         isNlpGenerated: true,
+        language: Language.HY_WM,
         isFavorite,
         savedAt: savedAt.toISOString(),
         createdAt: savedAt.toISOString(),

@@ -50,6 +50,7 @@ const CSV_COLUMNS = [
     "savedAt",
     "text",
     "isNlpGenerated",
+    "language",
     "isFavorite",
     "glosses",
     "confidence",
@@ -113,6 +114,7 @@ export function formatTxt(data: HistoryExport): string {
         const details: string[] = [];
         if (item.glosses.length > 0) details.push(`signs: ${item.glosses.join(GLOSS_SEPARATOR)}`);
         details.push(item.isNlpGenerated ? "NLP" : "raw glosses");
+        details.push(item.language);
         if (item.isFavorite) details.push("pinned");
         if (item.confidence !== null) {
             details.push(`confidence ${Math.round(item.confidence * 100)}%`);
@@ -143,6 +145,7 @@ export function formatCsv(data: HistoryExport): string {
             savedTime(item),
             csvField(neutralizeFormula(item.text)),
             String(item.isNlpGenerated),
+            item.language,
             String(item.isFavorite),
             csvField(neutralizeFormula(item.glosses.join(GLOSS_SEPARATOR))),
             item.confidence === null ? "" : String(item.confidence),
@@ -169,6 +172,7 @@ export function formatJson(data: HistoryExport): string {
                     text: item.text,
                     originalText: item.originalText,
                     isNlpGenerated: item.isNlpGenerated,
+                    language: item.language,
                     isFavorite: item.isFavorite,
                     confidence: item.confidence,
                     glosses: item.glosses,

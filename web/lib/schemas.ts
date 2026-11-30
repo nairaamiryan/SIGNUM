@@ -1,10 +1,12 @@
 import { z } from "zod";
 import {
     CAPTION_TEXT_MAX_LENGTH,
+    DEFAULT_RECOGNITION_LANGUAGE,
     ExportFormat,
     HISTORY_MAX_PAGE_SIZE,
     HISTORY_PAGE_SIZE,
     HISTORY_SEARCH_MAX_LENGTH,
+    Language,
     MAX_TIMEZONE_OFFSET_MINUTES,
     NAME_MAX_LENGTH,
     NlpFilter,
@@ -52,8 +54,12 @@ export const changePasswordSchema = z.object({
     newPassword: z.string().max(200).refine(isStrongPassword),
 });
 
+// The Armenian variant of a recognized sentence.
+export const languageSchema = z.enum([Language.HY_WM, Language.HY_AM]);
+
 export const captionSchema = z.object({
     text: z.string().min(1),
+    language: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
     glosses: z.array(z.string()).default([]),
     confidence: z.number().min(0).max(1).optional(),
 });
@@ -70,6 +76,8 @@ export const saveCaptionSchema = z.object({
     glosses: z.array(z.string().max(100)).max(100).default([]),
     confidence: z.number().min(0).max(1).nullable().optional(),
     isNlpGenerated: z.boolean().default(false),
+    // The variant the sentence was recognized in (selects the TTS voice later).
+    language: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
 });
 
 // Editing a saved caption on the history page.

@@ -9,7 +9,7 @@ import {
     neutralizeFormula,
     type HistoryExport,
 } from "./historyExport";
-import { ExportFormat } from "./constants";
+import { ExportFormat, Language } from "./constants";
 import type { SavedCaption } from "./types";
 
 function caption(overrides: Partial<SavedCaption>): SavedCaption {
@@ -21,6 +21,7 @@ function caption(overrides: Partial<SavedCaption>): SavedCaption {
         glosses: ["ԵՍ", "ՋՈՒՐ", "ՈՒԶԵԼ"],
         confidence: 0.87,
         isNlpGenerated: true,
+        language: Language.HY_WM,
         isFavorite: false,
         savedAt: "2026-11-28T10:32:00.000Z",
         createdAt: "2026-11-28T10:32:00.000Z",
@@ -53,9 +54,9 @@ describe("csv", () => {
         const csv = formatCsv(data([caption({})]));
         expect(csv.startsWith("﻿")).toBe(true);
         const [header, row] = csv.slice(1).split("\r\n");
-        expect(header).toBe("savedAt,text,isNlpGenerated,isFavorite,glosses,confidence");
+        expect(header).toBe("savedAt,text,isNlpGenerated,language,isFavorite,glosses,confidence");
         expect(row).toBe(
-            "2026-11-28T10:32:00.000Z,Ես ջուր եմ ուզում։,true,false,ԵՍ → ՋՈՒՐ → ՈՒԶԵԼ,0.87",
+            "2026-11-28T10:32:00.000Z,Ես ջուր եմ ուզում։,true,hy-WM,false,ԵՍ → ՋՈՒՐ → ՈՒԶԵԼ,0.87",
         );
     });
 
@@ -82,7 +83,7 @@ describe("csv", () => {
 
     it("exports only the header for an empty history", () => {
         expect(formatCsv(data([]))).toBe(
-            "﻿savedAt,text,isNlpGenerated,isFavorite,glosses,confidence\r\n",
+            "﻿savedAt,text,isNlpGenerated,language,isFavorite,glosses,confidence\r\n",
         );
     });
 });
@@ -115,8 +116,8 @@ describe("text", () => {
         expect(text).toContain("  14:32  Երկրորդ");
         expect(text).toContain("Session 11111111");
         expect(text).toContain("Session 22222222");
-        expect(text).toContain("signs: ԵՍ → ՋՈՒՐ → ՈՒԶԵԼ | NLP | confidence 87%");
-        expect(text).toContain("raw glosses | pinned");
+        expect(text).toContain("signs: ԵՍ → ՋՈՒՐ → ՈՒԶԵԼ | NLP | hy-WM | confidence 87%");
+        expect(text).toContain("raw glosses | hy-WM | pinned");
     });
 
     it("starts a new day heading when the day changes", () => {

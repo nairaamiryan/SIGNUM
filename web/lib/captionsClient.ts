@@ -1,5 +1,6 @@
 import { ApiRoute, ERROR_MESSAGES, ExportFormat, NlpFilter } from "./constants";
 import { exportFilename } from "./historyExport";
+import type { Language } from "./constants";
 import type { SavedCaption, SavedCaptionPage } from "./types";
 
 export class CaptionsRequestError extends Error {
@@ -29,6 +30,8 @@ export interface SaveCaptionBody {
     glosses: string[];
     confidence?: number | null;
     isNlpGenerated: boolean;
+    /** The Armenian variant the sentence was recognized in. */
+    language: Language;
 }
 
 /** Start (inclusive) and end (exclusive) of a local day, as ISO timestamps. */

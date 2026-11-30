@@ -126,6 +126,8 @@ function init() {
             confidence: { type: DataTypes.FLOAT },
             // True when the language model formed the sentence, false for raw glosses.
             isNlpGenerated: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+            // Armenian variant the sentence was recognized in: "hy-WM" or "hy-AM".
+            language: { type: DataTypes.STRING(8), allowNull: false, defaultValue: "hy-WM" },
             isSaved: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
             savedAt: { type: DataTypes.DATE },
             isFavorite: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },

@@ -29,11 +29,28 @@ connection error to the user.
 ## Client → Server Messages
 
 ### `connect`
-Sent once, immediately after the socket opens.
+Sent once, immediately after the socket opens. `language` is the Armenian
+variant selected in the UI: `hy-WM` (Western, the default when omitted or
+unknown) or `hy-AM` (Eastern).
 ```json
 {
   "type": "connect",
-  "sessionId": "a1b2c3d4-..."
+  "sessionId": "a1b2c3d4-...",
+  "language": "hy-WM"
+}
+```
+
+### `language`
+Sent when the user switches the Armenian variant during an open session. The
+server updates the session (including the open gloss sequence), so later
+`caption`, `partial_caption`, `gloss_sequence` and `sentence` messages use the
+new variant. The server answers with a `language` message; an unsupported value
+gets an `error` ("Unsupported language") and the session keeps its language.
+```json
+{
+  "type": "language",
+  "sessionId": "a1b2c3d4-...",
+  "language": "hy-AM"
 }
 ```
 
@@ -88,6 +105,15 @@ Sent when the user restarts the current sentence (clears the buffer, spotter, an
 ```
 
 ## Server → Client Messages
+
+### `language`
+Confirmation of a client `language` message (not sent after `connect`).
+```json
+{
+  "type": "language",
+  "language": "hy-AM"
+}
+```
 
 ### `state`
 Informs the frontend of the current recognition state.
@@ -195,6 +221,7 @@ layer.
   "type": "gloss_sequence",
   "sessionId": "a1b2c3d4-...",
   "utteranceId": 1,
+  "language": "hy-WM",
   "glosses": [
     {
       "gloss": "ԲԱՐԵՒ",
@@ -274,6 +301,7 @@ background (usually 1-3 seconds), so it arrives later than the
   "type": "sentence",
   "sessionId": "a1b2c3d4-...",
   "utteranceId": 1,
+  "language": "hy-WM",
   "text": "Ես ջուր եմ ուզում։",
   "status": "ok",
   "glossText": "ԵՍ ՋՈՒՐ ՈՒԶԵԼ",
@@ -339,3 +367,14 @@ Configuration (environment variables, see `gesture-service/.env.example`):
   pipeline, keeping the message shapes above unchanged where possible.
 - The frontend treats `sessionId` as opaque; the backend may use it to
   maintain per-session buffers/state across the `landmarks` stream.
+
+## Armenian variants (hy-WM / hy-AM)
+
+- Glosses, captions and partial captions are written in the session language
+  (`spoter/label_map.py` holds the explicit mapping for both variants).
+- The sentence is generated from the mapped glosses (written in the session variant), so
+  the LLM receives the vocabulary of that variant and only has to keep it.
+- The NLP prompt asks for classical orthography and Western grammar for `hy-WM`
+  and reformed orthography and Eastern grammar for `hy-AM`.
+- Sentences are saved with the same `language` (`captions.language`), so the
+  history and the text-to-speech voice can match the variant.

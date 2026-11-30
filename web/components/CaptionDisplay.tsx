@@ -212,6 +212,7 @@ export default function CaptionDisplay({
                     </div>
 
                     <p
+                        lang={latest.language}
                         className={`text-lg ${
                             latest.status === SentenceStatus.FALLBACK
                                 ? "text-muted-foreground"

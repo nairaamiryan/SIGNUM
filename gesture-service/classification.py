@@ -20,13 +20,15 @@ from constants import (
     AMBIGUITY_TOP_K,
     DEFAULT_AMBIGUITY_MARGIN,
     DEFAULT_CLASSIFICATION_CONFIDENCE_THRESHOLD,
+    DEFAULT_LANGUAGE,
     DEFAULT_SPOTER_CHECKPOINT_PATH,
     DEFAULT_SPOTER_MODEL_NAME,
     DEFAULT_SPOTER_MODEL_VERSION,
     MOCK_CONFIDENCE,
+    SUPPORTED_LANGUAGES,
 )
 from landmark_buffer import LandmarkFrame
-from spoter.label_map import GlossLabelMap
+from spoter.label_map import GlossLabelMap, localize_gloss
 from spoter.normalization import normalize_spoter_tensor
 from spoter.preprocessing import frames_to_spoter_tensor
 from spoter.spoter_model import SPOTER
@@ -48,10 +50,17 @@ _label_map: Optional[GlossLabelMap] = None
 _device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # Mock fallback results when no checkpoint is present
+# Glosses are canonical (hy-AM); `text` is the sentence in each language variant (KAN-43).
 _MOCK_RESULTS: list[dict[str, Any]] = [
-    {"gloss": ["ԵՍ", "ՋՈՒՐ", "ՈՒԶԵԼ"], "text": "Ես ջուր եմ ուզում։"},
-    {"gloss": ["ԲԱՐԵՎ"], "text": "Բարև։"},
-    {"gloss": ["ՇՆՈՐՀԱԿԱԼՈՒԹՅՈՒՆ"], "text": "Շնորհակալություն։"},
+    {
+        "gloss": ["ԵՍ", "ՋՈՒՐ", "ՈՒԶԵԼ"],
+        "text": {"hy-AM": "Ես ջուր եմ ուզում։", "hy-WM": "Ես ջուր կ՚ուզեմ։"},
+    },
+    {"gloss": ["ԲԱՐԵՎ"], "text": {"hy-AM": "Բարև։", "hy-WM": "Բարեւ։"}},
+    {
+        "gloss": ["ՇՆՈՐՀԱԿԱԼՈՒԹՅՈՒՆ"],
+        "text": {"hy-AM": "Շնորհակալություն։", "hy-WM": "Շնորհակալութիւն։"},
+    },
 ]
 
 
@@ -75,6 +84,46 @@ class ClassificationResult:
     model_version: str = MODEL_VERSION
     is_ambiguous: bool = False
     candidates: list[CandidateSign] = field(default_factory=list)
+
+
+def normalize_language(value: Any) -> str:
+    """A supported language code, or the default (hy-WM) for anything else."""
+    return value if isinstance(value, str) and value in SUPPORTED_LANGUAGES else DEFAULT_LANGUAGE
+
+
+def localize_result(
+    result: Optional[ClassificationResult], language: str
+) -> Optional[ClassificationResult]:
+    """
+    The result with its glosses (and candidate glosses) written in the session's
+    language variant. The classifier always works with canonical glosses; this is
+    applied just before a result is sent or stored. Returns a new object.
+    """
+    if result is None:
+        return None
+    glosses = [localize_gloss(g, language) for g in result.gloss]
+    if result.model_name == "mock":
+        # The mock sentences exist in both variants.
+        for item in _MOCK_RESULTS:
+            if item["gloss"] == result.gloss:
+                result_text = item["text"][language]
+                break
+        else:
+            result_text = " ".join(glosses)
+    else:
+        result_text = " ".join(glosses)
+    return ClassificationResult(
+        gloss=glosses,
+        text=result_text,
+        confidence=result.confidence,
+        model_name=result.model_name,
+        model_version=result.model_version,
+        is_ambiguous=result.is_ambiguous,
+        candidates=[
+            CandidateSign(gloss=localize_gloss(c.gloss, language), confidence=c.confidence)
+            for c in result.candidates
+        ],
+    )
 
 
 def load_model(checkpoint_path: Optional[str] = None) -> bool:
@@ -171,7 +220,7 @@ def classify_segment(frames: list[LandmarkFrame]) -> Optional[ClassificationResu
         res = random.choice(_MOCK_RESULTS)
         return ClassificationResult(
             gloss=res["gloss"],
-            text=res["text"],
+            text=res["text"][DEFAULT_LANGUAGE],
             confidence=MOCK_CONFIDENCE,
             model_name="mock",
             model_version="mock",
