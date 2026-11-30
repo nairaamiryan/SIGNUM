@@ -190,9 +190,11 @@ class RecordingProvider:
 
     def __init__(self):
         self.systems: list[str] = []
+        self.users: list[str] = []
 
     def generate(self, system, user):
         self.systems.append(system)
+        self.users.append(user)
         return json.dumps({"sentence": "Բարեւ։", "complete": True, "omitted": []})
 
 
@@ -232,6 +234,19 @@ class TestNlpLanguage(unittest.TestCase):
         out = service.generate_sync(self._sequence("hy-AM"))
         self.assertIn("EASTERN Armenian (hy-AM)", provider.systems[-1])
         self.assertEqual(out.language, "hy-AM")
+
+    def test_sentence_is_built_from_the_mapped_glosses(self):
+        # Glosses recognized in one variant reach the LLM (and the fallback text) in the other.
+        provider = RecordingProvider()
+        service = NLPService(provider)  # type: ignore[arg-type]
+        sequence = self._sequence("hy-AM")
+        self.assertEqual(sequence.tokens[0].gloss, HELLO_AM)
+        out = service.generate_sync(sequence, [], "hy-WM")
+        self.assertEqual(out.gloss_text, HELLO_WM)
+        self.assertIn(HELLO_WM, provider.users[-1])
+        self.assertNotIn(HELLO_AM, provider.users[-1])
+        self.assertEqual(sequence.tokens[0].gloss, HELLO_AM)  # the sequence is not modified
+        self.assertIn("keep their words and spelling", provider.systems[-1])
 
     def test_fallback_result_keeps_the_language(self):
         out = NLPService(None).generate_sync(self._sequence("hy-WM"))

@@ -372,6 +372,8 @@ Configuration (environment variables, see `gesture-service/.env.example`):
 
 - Glosses, captions and partial captions are written in the session language
   (`spoter/label_map.py` holds the explicit mapping for both variants).
+- The sentence is generated from the mapped glosses (written in the session variant), so
+  the LLM receives the vocabulary of that variant and only has to keep it.
 - The NLP prompt asks for classical orthography and Western grammar for `hy-WM`
   and reformed orthography and Eastern grammar for `hy-AM`.
 - Sentences are saved with the same `language` (`captions.language`), so the

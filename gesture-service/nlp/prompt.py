@@ -45,7 +45,7 @@ Rules:
 5. A gloss marked {AMBIGUOUS_MARKER}: ...) has multiple close candidate signs. Use the surrounding glosses and conversation context to pick the candidate that fits best; if none fits, leave it out and list it in "omitted".
 6. "Context" holds earlier sentences of the same conversation. Use it only to resolve ambiguity (for example who is speaking, or the tense). Never copy it and never continue it.
 7. Write the sentence in Armenian script and end it with the Armenian full stop "{ARMENIAN_FULL_STOP}" (or a question mark if the glosses clearly ask a question).
-8. __VARIANT__
+8. __VARIANT__ The glosses are already written in that variant (mapped from the sign vocabulary): keep their words and spelling exactly as given; never swap them for the other variant's forms.
 9. Answer with a single JSON object and nothing else, in exactly this shape:
 {{"sentence": "<Armenian sentence>", "complete": true or false, "omitted": ["<gloss left out>", ...]}}"""
 

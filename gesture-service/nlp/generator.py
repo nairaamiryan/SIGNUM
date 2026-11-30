@@ -23,7 +23,7 @@ import json
 import logging
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Optional, Sequence
 
@@ -35,6 +35,7 @@ from constants import (
 )
 from nlp.prompt import build_system_prompt, build_user_prompt
 from nlp.providers import LLMError, LLMProvider, build_provider
+from spoter.label_map import localize_gloss
 
 logger = logging.getLogger("gesture-service.nlp")
 
@@ -80,6 +81,15 @@ class SentenceResult:
         }
 
 
+def _localize_token(token: Any, language: str) -> Any:
+    """A copy of the gloss token written in the given variant."""
+    candidates = [
+        {**c, "gloss": localize_gloss(c["gloss"], language)}
+        for c in (getattr(token, "candidates", None) or [])
+    ]
+    return replace(token, gloss=localize_gloss(token.gloss, language), candidates=candidates)
+
+
 class NLPService:
     def __init__(
         self,
@@ -112,7 +122,9 @@ class NLPService:
         if language not in SUPPORTED_LANGUAGES:
             raise ValueError(f"Unsupported language: {language}")
         started = time.monotonic()
-        tokens = list(sequence.tokens)
+        # The sentence is built from the glosses mapped to the target variant, so the
+        # LLM gets the vocabulary of that variant instead of having to produce it itself.
+        tokens = [_localize_token(t, language) for t in sequence.tokens]
         glosses = [t.gloss for t in tokens]
         gloss_text = " ".join(glosses)
 
