@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Hand } from "lucide-react";
+import { BookOpen, Hand } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/components/AuthProvider";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -20,17 +20,25 @@ export default function Header() {
             <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-3 px-4">
                 <Link
                     href={AppRoute.HOME}
+                    aria-label={APP_NAME}
                     className="flex items-center gap-2 font-semibold tracking-tight"
                 >
                     <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                         <Hand className="size-4" />
                     </span>
-                    {APP_NAME}
+                    <span className="hidden sm:inline">{APP_NAME}</span>
                 </Link>
 
                 <nav className="flex items-center gap-1 sm:gap-2">
                     <LanguageSwitcher />
                     <ThemeSwitcher />
+
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={AppRoute.DICTIONARY} aria-label={t("nav.dictionary")}>
+                            <BookOpen className="size-4 sm:hidden" />
+                            <span className="hidden sm:inline">{t("nav.dictionary")}</span>
+                        </Link>
+                    </Button>
 
                     {status === "loading" && <Skeleton className="size-9 rounded-full" />}
 

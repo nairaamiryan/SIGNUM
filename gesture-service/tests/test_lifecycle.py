@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+from typing import Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -84,7 +85,7 @@ class TestSignerPositioning(unittest.TestCase):
 
 class TestLifecycleManager(unittest.TestCase):
     def _cfg(self, **kwargs) -> LifecycleConfig:
-        defaults = dict(
+        defaults: dict[str, Any] = dict(
             active_area_margin=0.08,
             min_shoulder_span=0.08,
             start_hold_ms=200,
