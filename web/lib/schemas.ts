@@ -64,6 +64,10 @@ export const captionSchema = z.object({
     confidence: z.number().min(0).max(1).optional(),
 });
 
+export const practiceAttemptSchema = z.object({
+    passed: z.boolean(),
+});
+
 const captionText = z.string().trim().min(1).max(CAPTION_TEXT_MAX_LENGTH);
 
 // A sentence the user saves (manually or by auto-save) from the recognition page.

@@ -143,6 +143,7 @@ export const AppRoute = {
     SETTINGS: "/settings",
     PROFILE: "/profile",
     DICTIONARY: "/dictionary",
+    PRACTICE: "/practice",
 } as const;
 
 export const ApiRoute = {
@@ -154,6 +155,7 @@ export const ApiRoute = {
     PASSWORD: "/api/users/me/password",
     SESSIONS: "/api/sessions",
     CAPTIONS: "/api/captions",
+    PRACTICE: "/api/practice",
 } as const;
 
 export const HttpStatus = {
@@ -191,3 +193,13 @@ export const DictionaryCategory = {
     EVERYDAY: "everyday",
 } as const;
 export type DictionaryCategory = (typeof DictionaryCategory)[keyof typeof DictionaryCategory];
+
+// Interactive sign practice mode (KAN-45).
+export const PracticeDifficulty = {
+    WORDS: "words",
+    PHRASES: "phrases",
+} as const;
+export type PracticeDifficulty = (typeof PracticeDifficulty)[keyof typeof PracticeDifficulty];
+export const PRACTICE_DECK_SIZE = 8;
+export const PRACTICE_PASS_CONFIDENCE = 0.3;
+export const PRACTICE_AUTO_ADVANCE_MS = 1400;
