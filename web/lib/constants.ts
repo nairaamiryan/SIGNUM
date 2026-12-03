@@ -142,6 +142,7 @@ export const AppRoute = {
     HISTORY: "/history",
     SETTINGS: "/settings",
     PROFILE: "/profile",
+    DICTIONARY: "/dictionary",
 } as const;
 
 export const ApiRoute = {
@@ -165,3 +166,28 @@ export const HttpStatus = {
     UNSUPPORTED_MEDIA_TYPE: 415,
     SERVICE_UNAVAILABLE: 503,
 } as const;
+
+// Sign dictionary (KAN-44). The skeleton animations are static JSON files: served from
+// /dictionary locally and from Cloudflare R2 in production (NEXT_PUBLIC_DICTIONARY_BASE_URL).
+export const DICTIONARY_LOCAL_BASE_URL = "/dictionary";
+export const DICTIONARY_SEARCH_MAX_LENGTH = 60;
+export const SKELETON_MAX_FPS = 30;
+export const SKELETON_COORDINATE_SCALE = 1000;
+export const SKELETON_FORMAT_VERSION = 1;
+export const PlaybackSpeed = { HALF: 0.5, NORMAL: 1 } as const;
+export type PlaybackSpeed = (typeof PlaybackSpeed)[keyof typeof PlaybackSpeed];
+export const DictionaryCategory = {
+    ALL: "all",
+    GREETINGS: "greetings",
+    FAMILY: "family",
+    PEOPLE: "people",
+    BODY: "body",
+    FOOD: "food",
+    NUMBERS: "numbers",
+    TIME: "time",
+    QUESTIONS: "questions",
+    ACTIONS: "actions",
+    PLACES: "places",
+    EVERYDAY: "everyday",
+} as const;
+export type DictionaryCategory = (typeof DictionaryCategory)[keyof typeof DictionaryCategory];
