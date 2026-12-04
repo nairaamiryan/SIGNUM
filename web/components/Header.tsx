@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, GraduationCap, Hand } from "lucide-react";
+import { BookOpen, FileVideo, GraduationCap, Hand } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/components/AuthProvider";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -44,6 +44,13 @@ export default function Header() {
                         <Link href={AppRoute.PRACTICE} aria-label={t("nav.practice")}>
                             <GraduationCap className="size-4 sm:hidden" />
                             <span className="hidden sm:inline">{t("nav.practice")}</span>
+                        </Link>
+                    </Button>
+
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={AppRoute.UPLOAD} aria-label={t("nav.upload")}>
+                            <FileVideo className="size-4 sm:hidden" />
+                            <span className="hidden sm:inline">{t("nav.upload")}</span>
                         </Link>
                     </Button>
 
