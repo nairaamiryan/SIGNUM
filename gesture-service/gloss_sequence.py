@@ -93,6 +93,11 @@ class GlossSequence:
     boundary: str = BOUNDARY_FINALIZE
     # Armenian variant the glosses are written in (KAN-43).
     language: str = DEFAULT_LANGUAGE
+    # Non-manual grammatical markers from face/pose landmarks (KAN-46).
+    is_question: bool = False
+    is_negation: bool = False
+    question_confidence: float = 0.0
+    negation_confidence: float = 0.0
 
     @property
     def start_ms(self) -> int:
@@ -119,6 +124,10 @@ class GlossSequence:
             "endMs": self.end_ms,
             "boundary": self.boundary,
             "language": self.language,
+            "isQuestion": self.is_question,
+            "isNegation": self.is_negation,
+            "questionConfidence": self.question_confidence,
+            "negationConfidence": self.negation_confidence,
         }
 
 
@@ -148,11 +157,29 @@ class GlossSequenceProcessor:
         self._tokens: list[GlossToken] = []
         self._gaps: list[int] = []
         self._last_activity_ms: Optional[int] = None
+        self._is_question: bool = False
+        self._is_negation: bool = False
+        self._question_confidence: float = 0.0
+        self._negation_confidence: float = 0.0
 
     @property
     def has_pending(self) -> bool:
         """True while an utterance is open (has tokens or gaps)."""
         return bool(self._tokens or self._gaps)
+
+    def set_non_manual_markers(
+        self,
+        *,
+        is_question: bool = False,
+        is_negation: bool = False,
+        question_confidence: float = 0.0,
+        negation_confidence: float = 0.0,
+    ) -> None:
+        """Attach detected face/pose non-manual marker flags to the open utterance."""
+        self._is_question = is_question
+        self._is_negation = is_negation
+        self._question_confidence = question_confidence
+        self._negation_confidence = negation_confidence
 
     def set_language(self, language: str) -> None:
         """Rewrites the glosses of the open utterance in the new language variant."""
@@ -235,7 +262,11 @@ class GlossSequenceProcessor:
         either way.
         """
         tokens, gaps = self._tokens, self._gaps
+        is_q, is_neg = self._is_question, self._is_negation
+        q_conf, neg_conf = self._question_confidence, self._negation_confidence
         self._tokens, self._gaps, self._last_activity_ms = [], [], None
+        self._is_question, self._is_negation = False, False
+        self._question_confidence, self._negation_confidence = 0.0, 0.0
         if not tokens:
             return None
 
@@ -247,13 +278,19 @@ class GlossSequenceProcessor:
             gaps=gaps,
             boundary=reason,
             language=self.language,
+            is_question=is_q,
+            is_negation=is_neg,
+            question_confidence=q_conf,
+            negation_confidence=neg_conf,
         )
         logger.info(
-            "Utterance %d closed (%s): %d glosses, %d gaps: %s",
+            "Utterance %d closed (%s): %d glosses, %d gaps (q=%s, neg=%s): %s",
             sequence.utterance_id,
             reason,
             len(tokens),
             len(gaps),
+            is_q,
+            is_neg,
             sequence.gloss_text,
             extra={"session_id": self.session_id, "audit": True},
         )
@@ -262,6 +299,8 @@ class GlossSequenceProcessor:
     def discard(self) -> None:
         """Drop the open utterance without emitting it (session reset)."""
         self._tokens, self._gaps, self._last_activity_ms = [], [], None
+        self._is_question, self._is_negation = False, False
+        self._question_confidence, self._negation_confidence = 0.0, 0.0
 
     # --------------------------------------------------------------- internal
 

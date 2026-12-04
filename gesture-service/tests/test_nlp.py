@@ -5,7 +5,13 @@ import unittest
 
 from gloss_sequence import GlossSequence, GlossToken
 from nlp import GeminiProvider, LLMError, NLPService, SentenceStatus, build_provider
-from nlp.prompt import MISSING_MARKER, UNCERTAIN_MARKER, build_user_prompt
+from nlp.prompt import (
+    ARMENIAN_QUESTION_MARK,
+    MISSING_MARKER,
+    UNCERTAIN_MARKER,
+    build_system_prompt,
+    build_user_prompt,
+)
 
 # Armenian test sentences (written as escapes to keep this file ASCII).
 SENTENCE_OK = "Ես ջուր եմ ուզում։"
@@ -59,6 +65,32 @@ class PromptTests(unittest.TestCase):
 
     def test_no_context_block_when_empty(self):
         self.assertNotIn("Context", build_user_prompt(sequence().tokens, [], []))
+
+    def test_prompt_without_and_with_non_manual_markers(self):
+        plain = build_user_prompt(sequence().tokens, [], [])
+        self.assertNotIn("Non-manual markers detected", plain)
+
+        marked = build_user_prompt(
+            sequence().tokens,
+            [],
+            [],
+            is_question=True,
+            is_negation=True,
+            question_confidence=0.85,
+            negation_confidence=0.78,
+        )
+        self.assertIn("Non-manual markers detected:", marked)
+        self.assertIn("Question (confidence 0.85)", marked)
+        self.assertIn(ARMENIAN_QUESTION_MARK, marked)
+        self.assertIn("Negation (confidence 0.78)", marked)
+
+    def test_system_prompt_contains_variant_question_and_negation_rules(self):
+        wm = build_system_prompt("hy-WM")
+        am = build_system_prompt("hy-AM")
+        self.assertIn(ARMENIAN_QUESTION_MARK, wm)
+        self.assertIn("WESTERN Armenian (hy-WM)", wm)
+        self.assertIn(ARMENIAN_QUESTION_MARK, am)
+        self.assertIn("EASTERN Armenian (hy-AM)", am)
 
 
 class NLPServiceTests(unittest.TestCase):
@@ -141,6 +173,23 @@ class NLPServiceTests(unittest.TestCase):
         self.assertEqual(msg["glossText"], f"{GLOSS_I} {GLOSS_WATER} {GLOSS_WANT}")
         for key in ("warnings", "provider", "model", "latencyMs"):
             self.assertIn(key, msg)
+
+    def test_non_manual_markers_flow_to_prompt_and_accept_question_punctuation(self):
+        for lang, sentence in (
+            ("hy-WM", "Դուն ջուր կ՚ուզե՞ս"),
+            ("hy-AM", "Դու ջո՞ւր ես ուզում"),
+        ):
+            with self.subTest(lang):
+                seq = sequence(glosses=("ԴՈՒ", "ՋՈՒՐ", "ՈՒԶԵԼ"))
+                seq.is_question = True
+                seq.question_confidence = 0.9
+                seq.language = lang
+                provider = FakeProvider(answer(sentence))
+                result = self.run_service(provider, seq)
+                self.assertEqual(result.status, SentenceStatus.OK)
+                self.assertEqual(result.language, lang)
+                self.assertIn(ARMENIAN_QUESTION_MARK, result.text)
+                self.assertIn("Question (confidence 0.90)", provider.calls[0][1])
 
 
 class GeminiProviderTests(unittest.TestCase):

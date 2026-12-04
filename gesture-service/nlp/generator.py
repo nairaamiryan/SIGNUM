@@ -154,7 +154,15 @@ class NLPService:
             return result(gloss_text, SentenceStatus.FALLBACK, ["llm_not_configured"])
 
         recent = list(context)[-self.context_sentences :] if self.context_sentences > 0 else []
-        user_prompt = build_user_prompt(tokens, sequence.gaps, recent)
+        user_prompt = build_user_prompt(
+            tokens,
+            sequence.gaps,
+            recent,
+            is_question=bool(getattr(sequence, "is_question", False)),
+            is_negation=bool(getattr(sequence, "is_negation", False)),
+            question_confidence=float(getattr(sequence, "question_confidence", 0.0) or 0.0),
+            negation_confidence=float(getattr(sequence, "negation_confidence", 0.0) or 0.0),
+        )
 
         try:
             raw = self.provider.generate(build_system_prompt(language), user_prompt)

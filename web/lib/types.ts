@@ -173,6 +173,10 @@ export interface ServerGlossSequenceMessage {
     boundary: string;
     /** Armenian variant the glosses are written in. */
     language?: Language;
+    isQuestion?: boolean;
+    isNegation?: boolean;
+    questionConfidence?: number;
+    negationConfidence?: number;
 }
 
 // Sent after the gloss sequence: the Armenian sentence from the NLP layer.
