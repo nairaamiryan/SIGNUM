@@ -244,7 +244,11 @@ layer.
   "gaps": [1],
   "startMs": 1730000000000,
   "endMs": 1730000002500,
-  "boundary": "pause"
+  "boundary": "pause",
+  "isQuestion": false,
+  "isNegation": false,
+  "questionConfidence": 0.0,
+  "negationConfidence": 0.0
 }
 ```
 
@@ -262,6 +266,10 @@ layer.
 | `gaps` | Positions of missing predictions: a value `g` means one or more segments were not recognized right before `glosses[g]` (`g` equal to the number of glosses means after the last one). Empty when nothing is missing. |
 | `startMs`, `endMs` | Start of the first and end of the last gloss. |
 | `boundary` | Why the utterance ended: `pause`, `finalize` or `max_length`. |
+| `isQuestion` | Whether facial/pose non-manual markers indicate a question. |
+| `isNegation` | Whether facial/pose non-manual markers indicate negation. |
+| `questionConfidence` | Confidence score (`0..1`) for detected question cues. |
+| `negationConfidence` | Confidence score (`0..1`) for detected negation cues. |
 
 ### Processing rules
 

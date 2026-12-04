@@ -16,6 +16,7 @@ from edge_cases import EdgeCaseGuard
 from gloss_sequence import GlossSequenceProcessor
 from landmark_buffer import LandmarkBuffer, LandmarkFrame
 from lifecycle import GestureLifecycleManager
+from non_manual import NonManualMarkerAnalyzer
 from spotting import HeuristicGestureSpotter
 
 
@@ -46,6 +47,8 @@ class Session:
     lifecycle: GestureLifecycleManager = field(default_factory=GestureLifecycleManager)
     # Edge-case detector and recovery guard (KAN-27).
     edge_guard: EdgeCaseGuard = field(default_factory=EdgeCaseGuard)
+    # Non-manual marker analyzer from face/pose landmarks (KAN-46).
+    non_manual: NonManualMarkerAnalyzer = field(default_factory=NonManualMarkerAnalyzer)
 
     def __post_init__(self) -> None:
         # Gloss sequence processor bound to this session (KAN-18).
@@ -79,6 +82,7 @@ class Session:
         self.last_segment_frames.clear()
         self.lifecycle.reset()
         self.edge_guard.reset()
+        self.non_manual.reset()
         self.state = RecognitionState.LISTENING
 
 

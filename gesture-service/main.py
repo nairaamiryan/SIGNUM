@@ -214,6 +214,7 @@ async def send_sentence(websocket: WebSocket, session, sequence: GlossSequence) 
 
 async def publish_gloss_sequence(websocket: WebSocket, session, sequence: GlossSequence) -> None:
     """Send the gloss sequence now; the sentence follows when the model answers."""
+    session.non_manual.reset()
     await send_gloss_sequence(websocket, sequence)
     task = asyncio.create_task(send_sentence(websocket, session, sequence))
     _background_tasks.add(task)
@@ -328,6 +329,16 @@ async def recognition_socket(websocket: WebSocket):
                         # Avoid feeding corrupted frames (e.g. multiple people,
                         # severe motion blur spike) into classification.
                         continue
+
+                    # --- Non-manual markers: question & negation (KAN-46) ---
+                    session.non_manual.on_frame(frame)
+                    markers = session.non_manual.summarize()
+                    session.gloss_sequence.set_non_manual_markers(
+                        is_question=markers.is_question,
+                        is_negation=markers.is_negation,
+                        question_confidence=markers.question_confidence,
+                        negation_confidence=markers.negation_confidence,
+                    )
 
                     # --- Continuous gesture processing (KAN-25) ---
                     streaming_results = session.continuous.feed(frame)
