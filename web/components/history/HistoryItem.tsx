@@ -1,7 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, Copy, Pencil, Star, Trash2, X } from "lucide-react";
+import {
+    Check,
+    ChevronDown,
+    Copy,
+    Loader2,
+    Pencil,
+    Square,
+    Star,
+    Trash2,
+    Volume2,
+    X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +27,10 @@ interface HistoryItemProps {
     onToggleFavorite: (item: SavedCaption) => Promise<boolean>;
     onEdit: (item: SavedCaption, text: string) => Promise<boolean>;
     onDelete: (item: SavedCaption) => Promise<boolean>;
+    isSpeaking?: boolean;
+    isLoadingSpeech?: boolean;
+    onSpeak?: (item: SavedCaption) => void;
+    onStopSpeak?: () => void;
 }
 
 const timeFormat = new Intl.DateTimeFormat("hy", { hour: "2-digit", minute: "2-digit" });
@@ -25,6 +40,10 @@ export default function HistoryItem({
     onToggleFavorite,
     onEdit,
     onDelete,
+    isSpeaking = false,
+    isLoadingSpeech = false,
+    onSpeak,
+    onStopSpeak,
 }: HistoryItemProps) {
     const { t } = useTranslation();
     const [showDetails, setShowDetails] = useState(false);
@@ -96,6 +115,29 @@ export default function HistoryItem({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
+                    {onSpeak && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={
+                                isSpeaking || isLoadingSpeech ? t("tts.stop") : t("tts.speak")
+                            }
+                            title={isSpeaking || isLoadingSpeech ? t("tts.stop") : t("tts.speak")}
+                            onClick={() =>
+                                isSpeaking || isLoadingSpeech ? onStopSpeak?.() : onSpeak(item)
+                            }
+                        >
+                            {isLoadingSpeech ? (
+                                <Loader2 className="animate-spin" />
+                            ) : isSpeaking ? (
+                                <Square />
+                            ) : (
+                                <Volume2 />
+                            )}
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         variant="ghost"

@@ -1,12 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { TriangleAlert, OctagonAlert, HelpCircle } from "lucide-react";
+import { HelpCircle, Loader2, OctagonAlert, Square, TriangleAlert, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { CaptionEntry, PartialGloss } from "@/lib/captionFeed";
 import { SentenceStatus, UNCERTAIN_CONFIDENCE } from "@/lib/constants";
+import type { TtsStatus } from "@/lib/useTtsPlayback";
 import type { CandidateSign, SentenceStatus as SentenceStatusType } from "@/lib/types";
 
 interface CaptionDisplayProps {
@@ -25,6 +27,11 @@ interface CaptionDisplayProps {
     error: string | null;
     /** Extra controls under the latest caption, for example the Save button. */
     latestActions?: (entry: CaptionEntry) => ReactNode;
+    /** Optional TTS playback controls for the latest finalized sentence (KAN-42). */
+    ttsActiveId?: string | number | null;
+    ttsStatus?: TtsStatus;
+    onSpeak?: (entry: CaptionEntry) => void;
+    onStopSpeak?: () => void;
 }
 
 // Warnings of the NLP layer that are explained to the user. Technical ones
@@ -64,6 +71,10 @@ export default function CaptionDisplay({
     warning,
     error,
     latestActions,
+    ttsActiveId,
+    ttsStatus = "idle",
+    onSpeak,
+    onStopSpeak,
 }: CaptionDisplayProps) {
     const { t } = useTranslation();
 
@@ -198,16 +209,54 @@ export default function CaptionDisplay({
                 <div
                     className={`rounded-lg border-2 bg-muted/40 px-4 py-3 ${CARD_BORDER_CLASS[latest.status]}`}
                 >
-                    <div className="mb-2 flex items-center gap-2">
-                        <Badge variant={STATUS_BADGE_VARIANT[latest.status]}>
-                            {t(`caption.status.${latest.status}`)}
-                        </Badge>
-                        {latest.confidence !== null && (
-                            <span className="text-xs text-muted-foreground">
-                                {t("caption.confidence", {
-                                    value: (latest.confidence * 100).toFixed(0),
-                                })}
-                            </span>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Badge variant={STATUS_BADGE_VARIANT[latest.status]}>
+                                {t(`caption.status.${latest.status}`)}
+                            </Badge>
+                            {latest.confidence !== null && (
+                                <span className="text-xs text-muted-foreground">
+                                    {t("caption.confidence", {
+                                        value: (latest.confidence * 100).toFixed(0),
+                                    })}
+                                </span>
+                            )}
+                        </div>
+
+                        {onSpeak && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 gap-1 px-2 text-xs"
+                                aria-label={
+                                    ttsActiveId === latest.id && ttsStatus !== "idle"
+                                        ? t("tts.stop")
+                                        : t("tts.speak")
+                                }
+                                onClick={() =>
+                                    ttsActiveId === latest.id && ttsStatus !== "idle"
+                                        ? onStopSpeak?.()
+                                        : onSpeak(latest)
+                                }
+                            >
+                                {ttsActiveId === latest.id && ttsStatus === "loading" ? (
+                                    <>
+                                        <Loader2 className="size-3.5 animate-spin" />
+                                        {t("tts.loading")}
+                                    </>
+                                ) : ttsActiveId === latest.id && ttsStatus === "playing" ? (
+                                    <>
+                                        <Square className="size-3.5" />
+                                        {t("tts.stop")}
+                                    </>
+                                ) : (
+                                    <>
+                                        <Volume2 className="size-3.5" />
+                                        {t("tts.speak")}
+                                    </>
+                                )}
+                            </Button>
                         )}
                     </div>
 

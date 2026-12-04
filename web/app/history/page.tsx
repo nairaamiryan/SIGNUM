@@ -31,6 +31,7 @@ import {
 } from "@/lib/constants";
 import { saveBlobAs } from "@/lib/download";
 import { groupHistory, type HistoryGroup } from "@/lib/historyGrouping";
+import { useTtsPlayback } from "@/lib/useTtsPlayback";
 import type { SavedCaption, SavedCaptionPage } from "@/lib/types";
 
 const NLP_OPTIONS = [NlpFilter.ALL, NlpFilter.NLP, NlpFilter.RAW] as const;
@@ -50,6 +51,7 @@ export default function HistoryPage() {
     const { t } = useTranslation();
     const router = useRouter();
     const { status } = useAuth();
+    const tts = useTtsPlayback();
 
     const [query, setQuery] = useState("");
     const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -407,6 +409,16 @@ export default function HistoryPage() {
                                     onToggleFavorite={handleToggleFavorite}
                                     onEdit={handleEdit}
                                     onDelete={handleDelete}
+                                    isSpeaking={
+                                        tts.activeId === item.id && tts.status === "playing"
+                                    }
+                                    isLoadingSpeech={
+                                        tts.activeId === item.id && tts.status === "loading"
+                                    }
+                                    onSpeak={(entry) =>
+                                        void tts.speak(entry.id, entry.text, entry.language)
+                                    }
+                                    onStopSpeak={tts.stop}
                                 />
                             ))}
                         </ul>

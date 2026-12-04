@@ -1,20 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert, Volume2, VolumeX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import CameraFeed from "@/components/CameraFeed";
 import { useAuth } from "@/components/AuthProvider";
 import CaptionDisplay from "@/components/CaptionDisplay";
 import SaveCaption from "@/components/SaveCaption";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { parseSession, readRawSession } from "@/lib/authStorage";
 import { createRecognitionSession, endRecognitionSession } from "@/lib/sessionClient";
 import { useCaptionFeed } from "@/lib/useCaptionFeed";
 import { useCaptionSaving } from "@/lib/useCaptionSaving";
 import { useRecognitionSocket } from "@/lib/useRecognitionSocket";
+import { useTtsPlayback } from "@/lib/useTtsPlayback";
 import { AppRoute, ConnectionState, ServerState } from "@/lib/constants";
 import type { LandmarkFrame } from "@/lib/useHolisticLandmarks";
 
@@ -37,6 +39,19 @@ export default function Home() {
         getSession: getPersistedSession,
     });
     const { reset: resetSaving } = saving;
+
+    const tts = useTtsPlayback();
+    const { speak, stop: stopSpeaking } = tts;
+    const [autoSpeak, setAutoSpeak] = useState(false);
+    const lastAutoSpokenIdRef = useRef<number | null>(null);
+    const latestCaption = feed.captions[0] ?? null;
+
+    useEffect(() => {
+        if (!autoSpeak || !latestCaption) return;
+        if (lastAutoSpokenIdRef.current === latestCaption.id) return;
+        lastAutoSpokenIdRef.current = latestCaption.id;
+        void speak(latestCaption.id, latestCaption.text, latestCaption.language);
+    }, [autoSpeak, latestCaption, speak]);
 
     const { connect, disconnect, send, connectionState } = useRecognitionSocket({
         onCaption: feed.onCaption,
@@ -92,9 +107,10 @@ export default function Home() {
         streamActiveRef.current = false;
         disconnect();
         closePersistedSession();
+        stopSpeaking();
         reset();
         resetSaving();
-    }, [disconnect, closePersistedSession, reset, resetSaving]);
+    }, [disconnect, closePersistedSession, stopSpeaking, reset, resetSaving]);
 
     useEffect(() => {
         return () => {
@@ -171,7 +187,27 @@ export default function Home() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t("home.captionsTitle")}</CardTitle>
+                        <div className="flex items-center justify-between gap-2">
+                            <CardTitle>{t("home.captionsTitle")}</CardTitle>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={autoSpeak ? "default" : "outline"}
+                                aria-pressed={autoSpeak}
+                                onClick={() => {
+                                    const next = !autoSpeak;
+                                    setAutoSpeak(next);
+                                    if (!next) stopSpeaking();
+                                }}
+                            >
+                                {autoSpeak ? (
+                                    <Volume2 className="size-4" />
+                                ) : (
+                                    <VolumeX className="size-4" />
+                                )}
+                                {autoSpeak ? t("tts.autoSpeakOn") : t("tts.autoSpeakOff")}
+                            </Button>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <CaptionDisplay
@@ -184,6 +220,10 @@ export default function Home() {
                             ambiguousCandidates={feed.ambiguousCandidates}
                             warning={feed.warning}
                             error={feed.error}
+                            ttsActiveId={tts.activeId}
+                            ttsStatus={tts.status}
+                            onSpeak={(entry) => void speak(entry.id, entry.text, entry.language)}
+                            onStopSpeak={stopSpeaking}
                             latestActions={(entry) => (
                                 <SaveCaption
                                     key={entry.id}

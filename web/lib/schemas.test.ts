@@ -8,6 +8,7 @@ import {
     makeAccountFormSchema,
     practiceAttemptSchema,
     registerFormSchema,
+    ttsRequestSchema,
     registerSchema,
     captionSchema,
     saveCaptionSchema,
@@ -195,5 +196,17 @@ describe("practiceAttemptSchema", () => {
         expect(practiceAttemptSchema.safeParse({ passed: true }).success).toBe(true);
         expect(practiceAttemptSchema.safeParse({ passed: false }).success).toBe(true);
         expect(practiceAttemptSchema.safeParse({}).success).toBe(false);
+    });
+});
+
+describe("ttsRequestSchema", () => {
+    it("defaults lang to hy-WM and validates text", () => {
+        expect(ttsRequestSchema.parse({ text: " Բարեւ " })).toEqual({
+            text: "Բարեւ",
+            lang: "hy-WM",
+        });
+        expect(ttsRequestSchema.parse({ text: "Բարև", lang: "hy-AM" }).lang).toBe("hy-AM");
+        expect(ttsRequestSchema.safeParse({ text: "   " }).success).toBe(false);
+        expect(ttsRequestSchema.safeParse({ text: "Բարեւ", lang: "en" }).success).toBe(false);
     });
 });

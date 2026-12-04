@@ -11,6 +11,7 @@ import {
     NAME_MAX_LENGTH,
     NlpFilter,
     PASSWORD_MIN_LENGTH,
+    TTS_MAX_TEXT_LENGTH,
 } from "./constants";
 
 export const registerSchema = z.object({
@@ -66,6 +67,11 @@ export const captionSchema = z.object({
 
 export const practiceAttemptSchema = z.object({
     passed: z.boolean(),
+});
+
+export const ttsRequestSchema = z.object({
+    text: z.string().trim().min(1).max(TTS_MAX_TEXT_LENGTH),
+    lang: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
 });
 
 const captionText = z.string().trim().min(1).max(CAPTION_TEXT_MAX_LENGTH);
