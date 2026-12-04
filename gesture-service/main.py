@@ -18,8 +18,9 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from backend_log_handler import BackendLogHandler
 from backend_persistence import BackendPersistenceClient
@@ -36,6 +37,7 @@ from landmark_buffer import LandmarkFrame
 from lifecycle import LifecycleUpdate
 from nlp import NLPService, SentenceStatus
 from session import RecognitionState, SessionRegistry
+from subtitles import generate_subtitles_from_frames
 
 logging.basicConfig(
     level=logging.INFO,
@@ -79,6 +81,43 @@ async def health_check():
         "active_sessions": registry.active_count()
         if hasattr(registry, "active_count")
         else "running",
+    }
+
+
+class SubtitleFramePayload(BaseModel):
+    timestamp: int
+    leftHand: list[dict] | None = None
+    rightHand: list[dict] | None = None
+    face: list[dict] | None = None
+    pose: list[dict] | None = None
+
+
+class SubtitleRequest(BaseModel):
+    frames: list[SubtitleFramePayload] = Field(min_length=1, max_length=5000)
+    language: str = "hy-WM"
+
+
+@app.post("/subtitles")
+async def generate_video_subtitles(payload: SubtitleRequest):
+    """Process offline video landmark frames and return Armenian subtitle cues (KAN-49)."""
+    if payload.language not in SUPPORTED_LANGUAGES:
+        raise HTTPException(status_code=400, detail=f"Unsupported language: {payload.language}")
+    lang = payload.language
+
+    frames = [
+        LandmarkFrame(
+            timestamp=f.timestamp,
+            left_hand=f.leftHand,
+            right_hand=f.rightHand,
+            face=f.face,
+            pose=f.pose,
+        )
+        for f in payload.frames
+    ]
+    cues = await generate_subtitles_from_frames(frames, language=lang, nlp_service=nlp_service)
+    return {
+        "language": lang,
+        "cues": [c.to_dict() for c in cues],
     }
 
 

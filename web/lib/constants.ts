@@ -144,6 +144,7 @@ export const AppRoute = {
     PROFILE: "/profile",
     DICTIONARY: "/dictionary",
     PRACTICE: "/practice",
+    UPLOAD: "/upload",
 } as const;
 
 export const ApiRoute = {
@@ -203,3 +204,10 @@ export type PracticeDifficulty = (typeof PracticeDifficulty)[keyof typeof Practi
 export const PRACTICE_DECK_SIZE = 8;
 export const PRACTICE_PASS_CONFIDENCE = 0.3;
 export const PRACTICE_AUTO_ADVANCE_MS = 1400;
+
+// Offline video subtitle generation (KAN-49).
+export const VIDEO_MAX_BYTES = 100 * 1024 * 1024; // 100 MB
+export const VIDEO_MAX_DURATION_SECONDS = 180; // 3 minutes
+export const VIDEO_SAMPLE_FPS = 10;
+export const VIDEO_ACCEPTED_MIME_TYPES = ["video/mp4", "video/webm"] as const;
+export const VIDEO_ACCEPTED_EXTENSIONS = [".mp4", ".webm"] as const;
