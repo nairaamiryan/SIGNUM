@@ -48,7 +48,8 @@ POSE_RIGHT_SHOULDER = 12
 _MIN_POSE_INDEX = POSE_RIGHT_SHOULDER  # 12
 
 _MIN_SCALE = 1e-4
-_BASELINE_FRAMES = 3
+_BASELINE_FRAMES = 8
+_SUSTAINED_FRAME_RATIO = 0.25
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,8 @@ def _extract_head_tilt_and_lean(pose: Optional[list[dict]]) -> tuple[Optional[fl
     dy = float(r_ear["y"]) - float(l_ear["y"])
     tilt_angle: Optional[float] = None
     if math.hypot(dx, dy) >= _MIN_SCALE:
-        tilt_angle = abs(math.atan2(dy, dx))
+        # Use abs(dx) because MediaPipe left ear has larger x than right ear when facing camera.
+        tilt_angle = abs(math.atan2(dy, abs(dx)))
 
     l_sh = pose[POSE_LEFT_SHOULDER]
     r_sh = pose[POSE_RIGHT_SHOULDER]
@@ -175,6 +177,23 @@ def _count_horizontal_reversals(
     return reversals, max_swing
 
 
+def _sustained_peak(values: Sequence[float], ratio: float = _SUSTAINED_FRAME_RATIO) -> float:
+    """Return the threshold exceeded by at least `ratio` (minimum 2) of frames."""
+    if len(values) < 2:
+        return 0.0
+    needed = min(len(values), max(2, math.ceil(len(values) * ratio)))
+    return sorted(values, reverse=True)[needed - 1]
+
+
+def _baseline_and_post(
+    series: Sequence[float],
+) -> tuple[float, list[float]]:
+    """Compute baseline mean from the initial window and return deltas for remaining frames."""
+    baseline_n = min(_BASELINE_FRAMES, max(1, len(series) // 3))
+    baseline = sum(series[:baseline_n]) / baseline_n
+    return baseline, list(series[baseline_n:])
+
+
 class NonManualMarkerAnalyzer:
     """Streaming, O(1)-per-frame analyzer accumulating cues for one utterance."""
 
@@ -210,40 +229,41 @@ class NonManualMarkerAnalyzer:
         question_conf = 0.0
         negation_conf = 0.0
 
-        # 1. Eyebrow raise / furrow relative to initial neutral frames
+        # 1. Eyebrow raise / furrow relative to initial neutral baseline (sustained peak)
         if len(self._brow_ratios) >= NMM_MIN_FRAMES:
-            baseline_n = min(_BASELINE_FRAMES, max(1, len(self._brow_ratios) // 3))
-            baseline = sum(self._brow_ratios[:baseline_n]) / baseline_n
-            deltas = [r - baseline for r in self._brow_ratios[baseline_n:]]
-            if deltas:
-                max_raise = max(deltas)
-                max_furrow = -min(deltas)
-                if max_raise >= NMM_BROW_RAISE_DELTA:
-                    score = min(1.0, max_raise / (NMM_BROW_RAISE_DELTA * 1.5))
+            baseline, post = _baseline_and_post(self._brow_ratios)
+            if len(post) >= 2:
+                deltas = [r - baseline for r in post]
+                sustained_raise = _sustained_peak(deltas)
+                sustained_furrow = _sustained_peak([-d for d in deltas])
+                if sustained_raise >= NMM_BROW_RAISE_DELTA:
+                    score = min(1.0, sustained_raise / (NMM_BROW_RAISE_DELTA * 1.5))
                     question_conf = max(question_conf, score)
                     cues.append("eyebrow_raise")
-                if max_furrow >= NMM_BROW_FURROW_DELTA:
-                    score = min(1.0, max_furrow / (NMM_BROW_FURROW_DELTA * 1.5))
+                if sustained_furrow >= NMM_BROW_FURROW_DELTA:
+                    score = min(1.0, sustained_furrow / (NMM_BROW_FURROW_DELTA * 1.5))
                     question_conf = max(question_conf, score)
                     cues.append("eyebrow_furrow")
 
-        # 2. Lateral head tilt / forward head lean
+        # 2. Lateral head tilt / forward head lean relative to baseline (sustained peak)
         if len(self._tilt_angles) >= NMM_MIN_FRAMES:
-            peak_tilt = max(self._tilt_angles)
-            if peak_tilt >= NMM_HEAD_TILT_ANGLE_RAD:
-                score = min(1.0, peak_tilt / (NMM_HEAD_TILT_ANGLE_RAD * 1.5))
-                question_conf = max(question_conf, score)
-                cues.append("head_tilt")
+            base_tilt, post_tilt = _baseline_and_post(self._tilt_angles)
+            if len(post_tilt) >= 2:
+                sustained_tilt = _sustained_peak([abs(a - base_tilt) for a in post_tilt])
+                if sustained_tilt >= NMM_HEAD_TILT_ANGLE_RAD:
+                    score = min(1.0, sustained_tilt / (NMM_HEAD_TILT_ANGLE_RAD * 1.5))
+                    question_conf = max(question_conf, score)
+                    cues.append("head_tilt")
 
         if len(self._forward_leans) >= NMM_MIN_FRAMES:
-            base_n = min(_BASELINE_FRAMES, max(1, len(self._forward_leans) // 3))
-            base_lean = sum(self._forward_leans[:base_n]) / base_n
-            delta_lean = max(z - base_lean for z in self._forward_leans[base_n:])
-            if delta_lean >= NMM_FORWARD_TILT_Z:
-                score = min(1.0, delta_lean / (NMM_FORWARD_TILT_Z * 1.5))
-                question_conf = max(question_conf, score)
-                if "head_tilt" not in cues:
-                    cues.append("head_tilt")
+            base_lean, post_lean = _baseline_and_post(self._forward_leans)
+            if len(post_lean) >= 2:
+                sustained_lean = _sustained_peak([z - base_lean for z in post_lean])
+                if sustained_lean >= NMM_FORWARD_TILT_Z:
+                    score = min(1.0, sustained_lean / (NMM_FORWARD_TILT_Z * 1.5))
+                    question_conf = max(question_conf, score)
+                    if "head_tilt" not in cues:
+                        cues.append("head_tilt")
 
         # 3. Horizontal head shake (negation)
         if len(self._nose_x) >= NMM_MIN_FRAMES:

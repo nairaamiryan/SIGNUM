@@ -48,13 +48,16 @@ def _pose(
     nose_x: float = 0.5,
     nose_z: float = 0.0,
     tilt_dy: float = 0.0,
+    left_ear_x: float = 0.58,
+    right_ear_x: float = 0.42,
 ) -> list[dict]:
     pts = [{"x": 0.5, "y": 0.5, "z": 0.0} for _ in range(33)]
     pts[POSE_NOSE] = {"x": nose_x, "y": 0.32, "z": nose_z}
-    pts[POSE_LEFT_EAR] = {"x": 0.42, "y": 0.32, "z": 0.0}
-    pts[POSE_RIGHT_EAR] = {"x": 0.58, "y": 0.32 + tilt_dy, "z": 0.0}
-    pts[POSE_LEFT_SHOULDER] = {"x": 0.35, "y": 0.55, "z": 0.0}
-    pts[POSE_RIGHT_SHOULDER] = {"x": 0.65, "y": 0.55, "z": 0.0}
+    # In MediaPipe Pose facing the camera, person's left ear has larger x than right ear.
+    pts[POSE_LEFT_EAR] = {"x": left_ear_x, "y": 0.32, "z": 0.0}
+    pts[POSE_RIGHT_EAR] = {"x": right_ear_x, "y": 0.32 + tilt_dy, "z": 0.0}
+    pts[POSE_LEFT_SHOULDER] = {"x": 0.65, "y": 0.55, "z": 0.0}
+    pts[POSE_RIGHT_SHOULDER] = {"x": 0.35, "y": 0.55, "z": 0.0}
     return pts
 
 
@@ -69,18 +72,35 @@ class _Pred:
 class TestNonManualMarkerAnalyzer(unittest.TestCase):
     def test_neutral_frames_produce_no_markers(self):
         frames = [
-            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(6)
+            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)
         ]
         markers = analyze_segment_markers(frames)
         self.assertFalse(markers.is_question)
         self.assertFalse(markers.is_negation)
         self.assertEqual(markers.cues, [])
 
+    def test_mediapipe_left_ear_larger_x_straight_head_not_question(self):
+        frames = [
+            LandmarkFrame(
+                timestamp=i * 40,
+                face=_face(),
+                pose=_pose(left_ear_x=0.60, right_ear_x=0.40, tilt_dy=0.0),
+            )
+            for i in range(10)
+        ]
+        markers = analyze_segment_markers(frames)
+        self.assertFalse(markers.is_question)
+        self.assertEqual(markers.question_confidence, 0.0)
+        self.assertNotIn("head_tilt", markers.cues)
+
     def test_eyebrow_raise_detects_question(self):
-        frames = [LandmarkFrame(timestamp=i * 40, face=_face(brow_lift=0.0), pose=_pose()) for i in range(3)]
-        frames.extend(
-            LandmarkFrame(timestamp=(3 + i) * 40, face=_face(brow_lift=0.015), pose=_pose())
+        frames = [
+            LandmarkFrame(timestamp=i * 40, face=_face(brow_lift=0.0), pose=_pose())
             for i in range(4)
+        ]
+        frames.extend(
+            LandmarkFrame(timestamp=(4 + i) * 40, face=_face(brow_lift=0.015), pose=_pose())
+            for i in range(6)
         )
         markers = analyze_segment_markers(frames)
         self.assertTrue(markers.is_question)
@@ -89,27 +109,49 @@ class TestNonManualMarkerAnalyzer(unittest.TestCase):
         self.assertGreaterEqual(markers.question_confidence, 0.5)
 
     def test_eyebrow_furrow_detects_question(self):
-        frames = [LandmarkFrame(timestamp=i * 40, face=_face(brow_lift=0.0), pose=_pose()) for i in range(3)]
-        frames.extend(
-            LandmarkFrame(timestamp=(3 + i) * 40, face=_face(brow_lift=-0.012), pose=_pose())
+        frames = [
+            LandmarkFrame(timestamp=i * 40, face=_face(brow_lift=0.0), pose=_pose())
             for i in range(4)
+        ]
+        frames.extend(
+            LandmarkFrame(timestamp=(4 + i) * 40, face=_face(brow_lift=-0.012), pose=_pose())
+            for i in range(6)
         )
         markers = analyze_segment_markers(frames)
         self.assertTrue(markers.is_question)
         self.assertIn("eyebrow_furrow", markers.cues)
 
     def test_head_tilt_and_forward_lean_detect_question(self):
-        frames = [LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose(tilt_dy=0.0)) for i in range(3)]
+        frames = [
+            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose(tilt_dy=0.0))
+            for i in range(4)
+        ]
         frames.extend(
-            LandmarkFrame(timestamp=(3 + i) * 40, face=_face(), pose=_pose(tilt_dy=0.04, nose_z=-0.08))
-            for i in range(3)
+            LandmarkFrame(
+                timestamp=(4 + i) * 40, face=_face(), pose=_pose(tilt_dy=0.045, nose_z=-0.10)
+            )
+            for i in range(6)
         )
         markers = analyze_segment_markers(frames)
         self.assertTrue(markers.is_question)
         self.assertIn("head_tilt", markers.cues)
 
+    def test_single_frame_spike_does_not_trigger_question(self):
+        # Baseline + neutral frames, with only one transient spike (blink / jitter)
+        frames = [
+            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)
+        ]
+        frames[7] = LandmarkFrame(
+            timestamp=7 * 40,
+            face=_face(brow_lift=0.025),
+            pose=_pose(tilt_dy=0.06, nose_z=-0.15),
+        )
+        markers = analyze_segment_markers(frames)
+        self.assertFalse(markers.is_question)
+        self.assertEqual(markers.cues, [])
+
     def test_horizontal_head_shake_detects_negation(self):
-        xs = [0.50, 0.44, 0.50, 0.56, 0.50, 0.44, 0.50, 0.56]
+        xs = [0.50, 0.43, 0.50, 0.57, 0.50, 0.43, 0.50, 0.57, 0.50, 0.43]
         frames = [
             LandmarkFrame(timestamp=i * 40, face=_face(nose_x=x), pose=_pose(nose_x=x))
             for i, x in enumerate(xs)
@@ -131,7 +173,7 @@ class TestNonManualMarkerAnalyzer(unittest.TestCase):
 
     def test_reset_clears_accumulated_state(self):
         analyzer = NonManualMarkerAnalyzer()
-        xs = [0.50, 0.44, 0.56, 0.44, 0.56]
+        xs = [0.50, 0.43, 0.57, 0.43, 0.57, 0.43]
         for i, x in enumerate(xs):
             analyzer.on_frame(LandmarkFrame(timestamp=i * 40, pose=_pose(nose_x=x)))
         self.assertTrue(analyzer.summarize().is_negation)

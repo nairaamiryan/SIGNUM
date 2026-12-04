@@ -118,15 +118,15 @@ EDGE_WARNING_COOLDOWN_MS = 2000
 # Minimum marker confidence in [0, 1] required to flag is_question / is_negation.
 NMM_CONFIDENCE_THRESHOLD = 0.5
 # Normalized eyebrow-to-eye vertical lift above baseline indicating brow raise.
-NMM_BROW_RAISE_DELTA = 0.035
+NMM_BROW_RAISE_DELTA = 0.06
 # Normalized eyebrow-to-eye vertical drop below baseline indicating brow furrow.
-NMM_BROW_FURROW_DELTA = 0.025
+NMM_BROW_FURROW_DELTA = 0.045
 # Lateral head tilt angle (radians) or forward z-lean indicating question posture.
-NMM_HEAD_TILT_ANGLE_RAD = 0.14
-NMM_FORWARD_TILT_Z = 0.04
+NMM_HEAD_TILT_ANGLE_RAD = 0.20
+NMM_FORWARD_TILT_Z = 0.075
 # Minimum normalized horizontal oscillation amplitude & direction reversals for head shake.
-NMM_SHAKE_MIN_AMPLITUDE = 0.04
-NMM_SHAKE_MIN_REVERSALS = 2
+NMM_SHAKE_MIN_AMPLITUDE = 0.10
+NMM_SHAKE_MIN_REVERSALS = 3
 # Minimum valid frames needed before summarizing non-manual markers.
 NMM_MIN_FRAMES = 4
 
