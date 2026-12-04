@@ -253,3 +253,11 @@ export interface AuthSession {
     token: string;
     user: AuthUser;
 }
+
+export interface PracticeStats {
+    totalPracticed: number;
+    totalCorrect: number;
+    currentStreak: number;
+    bestStreak: number;
+    lastPracticedAt: string | null;
+}

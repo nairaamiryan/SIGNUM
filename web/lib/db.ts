@@ -137,12 +137,28 @@ function init() {
         { tableName: "captions" },
     );
 
+    const PracticeStats = sequelize.define(
+        "PracticeStats",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            userId: { type: DataTypes.UUID, allowNull: false, unique: true },
+            totalPracticed: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+            totalCorrect: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+            currentStreak: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+            bestStreak: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+            lastPracticedAt: { type: DataTypes.DATE },
+        },
+        { tableName: "practice_stats" },
+    );
+
     User.hasMany(RecognitionSession, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionSession.belongsTo(User, { foreignKey: "userId" });
     RecognitionSession.hasMany(RecognizedGesture, { foreignKey: "sessionId", onDelete: "CASCADE" });
     RecognizedGesture.belongsTo(RecognitionSession, { foreignKey: "sessionId" });
     RecognitionSession.hasMany(Caption, { foreignKey: "sessionId", onDelete: "CASCADE" });
     Caption.belongsTo(RecognitionSession, { foreignKey: "sessionId" });
+    User.hasOne(PracticeStats, { foreignKey: "userId", onDelete: "CASCADE" });
+    PracticeStats.belongsTo(User, { foreignKey: "userId" });
 }
 
 init();
@@ -151,3 +167,4 @@ export const User = sequelize.models.User;
 export const RecognitionSession = sequelize.models.RecognitionSession;
 export const RecognizedGesture = sequelize.models.RecognizedGesture;
 export const Caption = sequelize.models.Caption;
+export const PracticeStats = sequelize.models.PracticeStats;

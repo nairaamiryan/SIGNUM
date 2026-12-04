@@ -81,7 +81,8 @@
     "settings": "Կարգավորումներ",
     "theme": "Թեմա",
     "profile": "Իմ պրոֆիլը",
-    "dictionary": "Բառարան"
+    "dictionary": "Բառարան",
+    "practice": "Վարժանք"
   },
   "language": {
     "hy-AM": "Արևելահայերեն",
@@ -320,5 +321,43 @@
       "places": "Վայրեր և տրանսպորտ",
       "everyday": "Առօրյա"
     }
+  },
+  "practice": {
+    "title": "Ժեստերի վարժանք",
+    "subtitle": "Կատարեք առաջարկված բառը կամ արտահայտությունը տեսախցիկի առջև և ստացեք ակնթարթային գնահատական։",
+    "difficultyLabel": "Բարդության մակարդակ",
+    "difficulty": {
+      "words": "Առանձին բառեր",
+      "phrases": "Կարճ արտահայտություններ"
+    },
+    "savedStats": "Ընդհանուր՝ {{correct}}/{{total}} · Լավագույն շարք՝ {{best}}",
+    "newRound": "Նոր փուլ",
+    "stats": {
+      "prompt": "Առաջադրանք",
+      "score": "Միավոր",
+      "accuracy": "Ճշգրտություն",
+      "streak": "Շարք"
+    },
+    "promptTitle": "Թիրախային նշան",
+    "performPrompt": "Ցույց տվեք հետևյալ նշանը",
+    "showHint": "Ցույց տալ հուշումը",
+    "hideHint": "Թաքցնել հուշումը",
+    "hintFor": "Հուշում՝ «{{gloss}}»",
+    "openDictionary": "Բացել բառարանում",
+    "nextPrompt": "Հաջորդը",
+    "finish": "Ավարտել",
+    "feedback": {
+      "pass": "Ճիշտ է։ Վստահություն՝ {{confidence}}",
+      "retryWithGloss": "Ճանաչվեց «{{gloss}}» ({{confidence}}) — փորձեք կրկին։",
+      "unrecognized": "Ժեստը չճանաչվեց — փորձեք կրկին։"
+    },
+    "summary": {
+      "title": "Վարժանքի ամփոփում",
+      "subtitle": "Ահա այս փուլի ձեր արդյունքները։",
+      "passed": "Հաջողված նշաններ",
+      "bestStreak": "Առավելագույն շարք"
+    },
+    "playAgain": "Կրկին վարժվել",
+    "browseDictionary": "Դիտել բառարանը"
   }
 }

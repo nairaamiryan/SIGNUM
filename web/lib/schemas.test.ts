@@ -6,6 +6,7 @@ import {
     isStrongPassword,
     loginFormSchema,
     makeAccountFormSchema,
+    practiceAttemptSchema,
     registerFormSchema,
     registerSchema,
     captionSchema,
@@ -186,5 +187,13 @@ describe("caption language", () => {
     it("accepts both variants and rejects anything else", () => {
         expect(saveCaptionSchema.parse({ ...base, language: "hy-AM" }).language).toBe("hy-AM");
         expect(saveCaptionSchema.safeParse({ ...base, language: "en" }).success).toBe(false);
+    });
+});
+
+describe("practiceAttemptSchema", () => {
+    it("accepts boolean passed flag and rejects invalid payloads", () => {
+        expect(practiceAttemptSchema.safeParse({ passed: true }).success).toBe(true);
+        expect(practiceAttemptSchema.safeParse({ passed: false }).success).toBe(true);
+        expect(practiceAttemptSchema.safeParse({}).success).toBe(false);
     });
 });
