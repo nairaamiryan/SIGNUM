@@ -18,7 +18,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -30,7 +30,7 @@ from classification import (
     localize_result,
     normalize_language,
 )
-from constants import SUPPORTED_LANGUAGES
+from constants import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, TTS_MAX_TEXT_LENGTH
 from edge_cases import EdgeWarning, EdgeWarningCode
 from gloss_sequence import BOUNDARY_FINALIZE, BOUNDARY_PAUSE, GlossSequence
 from landmark_buffer import LandmarkFrame
@@ -38,6 +38,7 @@ from lifecycle import LifecycleUpdate
 from nlp import NLPService, SentenceStatus
 from session import RecognitionState, SessionRegistry
 from subtitles import generate_subtitles_from_frames
+from tts import TTSEngine, TTSError
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,6 +53,8 @@ async def lifespan(app: FastAPI):
     backend_url = os.environ.get("BACKEND_LOG_URL", "not configured")
     logger.info("=== Gesture Service starting ===")
     logger.info("Backend log forward endpoint: %s", backend_url)
+    if os.environ.get("TTS_PRELOAD", "false").lower() == "true":
+        await asyncio.to_thread(tts_engine.preload)
     yield
     logger.info("=== Gesture Service shutting down ===")
 
@@ -68,6 +71,7 @@ app.add_middleware(
 registry = SessionRegistry()
 nlp_service = NLPService.from_env()  # Armenian sentence generation (KAN-19)
 persistence = BackendPersistenceClient()
+tts_engine = TTSEngine.from_env()
 _background_tasks: set = set()  # keeps running sentence tasks referenced
 
 
@@ -119,6 +123,29 @@ async def generate_video_subtitles(payload: SubtitleRequest):
         "language": lang,
         "cues": [c.to_dict() for c in cues],
     }
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=TTS_MAX_TEXT_LENGTH)
+    lang: str = DEFAULT_LANGUAGE
+
+
+@app.post("/tts")
+async def synthesize_speech(payload: TTSRequest):
+    """Synthesize Armenian speech (hy-WM or hy-AM) and return audio/wav (KAN-42)."""
+    try:
+        wav_bytes = await asyncio.to_thread(tts_engine.synthesize, payload.text, payload.lang)
+    except TTSError as exc:
+        status = (
+            400
+            if exc.code in ("invalid_text", "unsupported_language")
+            else 503
+            if exc.code == "model_unavailable"
+            else 500
+        )
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+    return Response(content=wav_bytes, media_type="audio/wav")
 
 
 async def send_state(websocket: WebSocket, state: RecognitionState) -> None:

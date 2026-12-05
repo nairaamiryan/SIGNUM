@@ -157,6 +157,7 @@ export const ApiRoute = {
     SESSIONS: "/api/sessions",
     CAPTIONS: "/api/captions",
     PRACTICE: "/api/practice",
+    TTS: "/api/tts",
 } as const;
 
 export const HttpStatus = {
@@ -211,3 +212,7 @@ export const VIDEO_MAX_DURATION_SECONDS = 180; // 3 minutes
 export const VIDEO_SAMPLE_FPS = 10;
 export const VIDEO_ACCEPTED_MIME_TYPES = ["video/mp4", "video/webm"] as const;
 export const VIDEO_ACCEPTED_EXTENSIONS = [".mp4", ".webm"] as const;
+
+// Text-to-Speech (KAN-42).
+export const TTS_MAX_TEXT_LENGTH = 500;
+export const TTS_CACHE_MAX_ENTRIES = 50;
