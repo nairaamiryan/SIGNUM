@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { History, LogOut, Settings, UserRound } from "lucide-react";
+import { History, LogOut, Settings, UserRound, Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
@@ -65,6 +65,12 @@ export default function UserMenu({ user }: { user: AuthUser }) {
                     <Link href={AppRoute.HISTORY}>
                         <History />
                         {t("nav.history")}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href={AppRoute.COLLECT}>
+                        <Video />
+                        {t("collect.menu")}
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
