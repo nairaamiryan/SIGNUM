@@ -44,6 +44,7 @@
     "react-dom": "19.2.8",
     "react-hook-form": "7.92.0",
     "react-i18next": "17.0.15",
+    "resend": "6.40.0",
     "sequelize": "6.37.8",
     "sequelize-cli": "6.6.5",
     "sonner": "2.0.8",

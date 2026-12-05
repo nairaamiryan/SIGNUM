@@ -96,6 +96,15 @@ export default function LoginForm() {
                     />
                 </FormField>
 
+                <div className="-mt-2 flex justify-end">
+                    <Link
+                        href={AppRoute.FORGOT_PASSWORD}
+                        className="text-sm font-medium text-primary hover:underline"
+                    >
+                        {t("auth.login.forgotPassword")}
+                    </Link>
+                </div>
+
                 <Button type="submit" disabled={isSubmitting}>
                     <LogIn />
                     {isSubmitting ? t("auth.login.submitting") : t("auth.login.submit")}

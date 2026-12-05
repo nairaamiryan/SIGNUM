@@ -151,6 +151,19 @@ function init() {
         { tableName: "practice_stats" },
     );
 
+    // Single-use tokens of the forgotten-password flow; only the hash of a token is stored.
+    const PasswordResetToken = sequelize.define(
+        "PasswordResetToken",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            userId: { type: DataTypes.UUID, allowNull: false },
+            tokenHash: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+            expiresAt: { type: DataTypes.DATE, allowNull: false },
+            usedAt: { type: DataTypes.DATE },
+        },
+        { tableName: "password_reset_tokens" },
+    );
+
     User.hasMany(RecognitionSession, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionSession.belongsTo(User, { foreignKey: "userId" });
     RecognitionSession.hasMany(RecognizedGesture, { foreignKey: "sessionId", onDelete: "CASCADE" });
@@ -159,6 +172,8 @@ function init() {
     Caption.belongsTo(RecognitionSession, { foreignKey: "sessionId" });
     User.hasOne(PracticeStats, { foreignKey: "userId", onDelete: "CASCADE" });
     PracticeStats.belongsTo(User, { foreignKey: "userId" });
+    User.hasMany(PasswordResetToken, { foreignKey: "userId", onDelete: "CASCADE" });
+    PasswordResetToken.belongsTo(User, { foreignKey: "userId" });
 }
 
 init();
@@ -168,3 +183,4 @@ export const RecognitionSession = sequelize.models.RecognitionSession;
 export const RecognizedGesture = sequelize.models.RecognizedGesture;
 export const Caption = sequelize.models.Caption;
 export const PracticeStats = sequelize.models.PracticeStats;
+export const PasswordResetToken = sequelize.models.PasswordResetToken;

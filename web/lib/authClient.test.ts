@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthRequestError, authErrorKey, googleLoginRequest, loginRequest } from "./authClient";
-import { ApiRoute } from "./constants";
+import {
+    AuthRequestError,
+    authErrorKey,
+    forgotPasswordRequest,
+    googleLoginRequest,
+    loginRequest,
+    resetErrorKey,
+    resetPasswordRequest,
+} from "./authClient";
+import { ApiRoute, ResetErrorCode } from "./constants";
 
 function mockFetch(status: number, body: unknown = {}) {
     const fetchMock = vi.fn().mockResolvedValue({
@@ -86,5 +94,77 @@ describe("authErrorKey", () => {
         expect(authErrorKey(new TypeError("Failed to fetch"), "password")).toBe(
             "auth.errors.network",
         );
+    });
+});
+
+describe("password reset requests", () => {
+    it("asks for the reset email with the language of the site", async () => {
+        const fetchMock = mockFetch(200, { success: true });
+
+        await forgotPasswordRequest("naira@example.com", "hy-WM");
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            ApiRoute.FORGOT_PASSWORD,
+            expect.objectContaining({
+                method: "POST",
+                body: JSON.stringify({ email: "naira@example.com", language: "hy-WM" }),
+            }),
+        );
+    });
+
+    it("sets the new password with the token", async () => {
+        const fetchMock = mockFetch(200, { success: true });
+
+        await resetPasswordRequest("tok", "newpass123");
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            ApiRoute.RESET_PASSWORD,
+            expect.objectContaining({
+                body: JSON.stringify({ token: "tok", password: "newpass123" }),
+            }),
+        );
+    });
+
+    it("keeps the code of a refused reset", async () => {
+        mockFetch(400, { error: "bad", code: ResetErrorCode.INVALID_TOKEN });
+
+        const error = await resetPasswordRequest("tok", "newpass123").catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(AuthRequestError);
+        expect((error as AuthRequestError).status).toBe(400);
+        expect((error as AuthRequestError).code).toBe(ResetErrorCode.INVALID_TOKEN);
+    });
+
+    it("tolerates an error body that is not JSON", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockResolvedValue({
+                ok: false,
+                status: 502,
+                json: async () => {
+                    throw new SyntaxError("bad json");
+                },
+            }),
+        );
+
+        const error = await forgotPasswordRequest("a@b.am", "hy-AM").catch((e: unknown) => e);
+
+        expect((error as AuthRequestError).status).toBe(502);
+        expect((error as AuthRequestError).code).toBeUndefined();
+    });
+});
+
+describe("resetErrorKey", () => {
+    it("tells an invalid or expired link from invalid input", () => {
+        expect(resetErrorKey(new AuthRequestError(400, ResetErrorCode.INVALID_TOKEN))).toBe(
+            "auth.errors.invalidResetToken",
+        );
+        expect(resetErrorKey(new AuthRequestError(400))).toBe("auth.errors.invalidInput");
+        expect(resetErrorKey(new AuthRequestError(500))).toBe("auth.errors.generic");
+    });
+
+    it("reports a network failure", () => {
+        expect(resetErrorKey(new TypeError("Failed to fetch"))).toBe("auth.errors.network");
+        expect(resetErrorKey(new Error("x"))).toBe("auth.errors.generic");
     });
 });

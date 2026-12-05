@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
     changePasswordFormSchema,
     changePasswordSchema,
+    forgotPasswordFormSchema,
+    forgotPasswordSchema,
     googleAuthSchema,
     isStrongPassword,
     loginFormSchema,
     makeAccountFormSchema,
     practiceAttemptSchema,
     registerFormSchema,
+    resetPasswordFormSchema,
+    resetPasswordSchema,
     ttsRequestSchema,
     registerSchema,
     captionSchema,
@@ -208,5 +212,89 @@ describe("ttsRequestSchema", () => {
         expect(ttsRequestSchema.parse({ text: "Բարև", lang: "hy-AM" }).lang).toBe("hy-AM");
         expect(ttsRequestSchema.safeParse({ text: "   " }).success).toBe(false);
         expect(ttsRequestSchema.safeParse({ text: "Բարեւ", lang: "en" }).success).toBe(false);
+    });
+});
+
+describe("forgotPasswordSchema", () => {
+    it("trims the email and defaults the language of the email", () => {
+        const result = forgotPasswordSchema.parse({ email: "  naira@example.com " });
+        expect(result).toEqual({ email: "naira@example.com", language: "hy-AM" });
+    });
+
+    it("accepts Western Armenian and rejects other languages", () => {
+        expect(forgotPasswordSchema.safeParse({ email: "a@b.am", language: "hy-WM" }).success).toBe(
+            true,
+        );
+        expect(forgotPasswordSchema.safeParse({ email: "a@b.am", language: "en" }).success).toBe(
+            false,
+        );
+    });
+
+    it("rejects a malformed email", () => {
+        expect(forgotPasswordSchema.safeParse({ email: "nope" }).success).toBe(false);
+        expect(forgotPasswordSchema.safeParse({}).success).toBe(false);
+    });
+});
+
+describe("resetPasswordSchema", () => {
+    it("accepts a token and a strong password", () => {
+        expect(
+            resetPasswordSchema.safeParse({ token: "abc", password: "newpass123" }).success,
+        ).toBe(true);
+    });
+
+    it("rejects a weak password and a missing or oversized token", () => {
+        expect(resetPasswordSchema.safeParse({ token: "abc", password: "short1" }).success).toBe(
+            false,
+        );
+        expect(
+            resetPasswordSchema.safeParse({ token: "abc", password: "onlyletters" }).success,
+        ).toBe(false);
+        expect(resetPasswordSchema.safeParse({ token: "", password: "newpass123" }).success).toBe(
+            false,
+        );
+        expect(
+            resetPasswordSchema.safeParse({ token: "x".repeat(201), password: "newpass123" })
+                .success,
+        ).toBe(false);
+    });
+});
+
+describe("forgotPasswordFormSchema", () => {
+    it("asks for a valid email", () => {
+        expect(firstMessage(forgotPasswordFormSchema.safeParse({ email: " " }))).toBe(
+            "auth.validation.emailRequired",
+        );
+        expect(firstMessage(forgotPasswordFormSchema.safeParse({ email: "nope" }))).toBe(
+            "auth.validation.emailInvalid",
+        );
+        expect(forgotPasswordFormSchema.safeParse({ email: "a@b.am" }).success).toBe(true);
+    });
+});
+
+describe("resetPasswordFormSchema", () => {
+    const valid = { password: "newpass123", confirmPassword: "newpass123" };
+
+    it("accepts matching strong passwords", () => {
+        expect(resetPasswordFormSchema.safeParse(valid).success).toBe(true);
+    });
+
+    it("explains a short, a weak and a mismatching password", () => {
+        expect(firstMessage(resetPasswordFormSchema.safeParse({ ...valid, password: "a1" }))).toBe(
+            "auth.validation.passwordTooShort",
+        );
+        expect(
+            firstMessage(
+                resetPasswordFormSchema.safeParse({
+                    password: "onlyletters",
+                    confirmPassword: "onlyletters",
+                }),
+            ),
+        ).toBe("profile.validation.passwordWeak");
+        expect(
+            firstMessage(
+                resetPasswordFormSchema.safeParse({ ...valid, confirmPassword: "other1" }),
+            ),
+        ).toBe("auth.validation.passwordsMismatch");
     });
 });
