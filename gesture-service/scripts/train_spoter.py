@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import random
 import sys
 from pathlib import Path
 from typing import List, Tuple
+
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 import numpy as np
 import torch
@@ -20,6 +23,7 @@ from torch.utils.data import DataLoader, Dataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from spoter.augmentations import SpoterAugment
 from spoter.gaussian_noise import GaussianNoise
 from spoter.label_map import GlossLabelMap
 from spoter.spoter_model import SPOTER
@@ -102,6 +106,84 @@ def evaluate(model: nn.Module, loader: DataLoader, criterion: nn.Module, device:
     return avg_loss, acc
 
 
+def _load_pretrained_weights(
+    model: SPOTER,
+    pretrained_path: Path,
+    target_label_map: GlossLabelMap,
+    device: torch.device,
+) -> None:
+    """
+    Load pretrained SPOTER weights for fine-tuning.
+    Transfers all Transformer backbone parameters and copies classifier head rows
+    for every Armenian gloss shared between the pretrained checkpoint and `target_label_map`.
+    """
+    if not pretrained_path.exists():
+        raise FileNotFoundError(f"Pretrained checkpoint not found at {pretrained_path}")
+
+    logger.info("Loading pretrained weights from %s ...", pretrained_path)
+    ckpt = torch.load(pretrained_path, map_location=device, weights_only=False)
+    src_state = ckpt.get("model_state_dict", ckpt)
+    dst_state = model.state_dict()
+
+    copied_backbone = 0
+    for key, src_param in src_state.items():
+        if key.startswith("linear_class."):
+            continue
+        if key in dst_state and dst_state[key].shape == src_param.shape:
+            dst_state[key] = src_param.to(dtype=dst_state[key].dtype, device=dst_state[key].device)
+            copied_backbone += 1
+
+    # Transfer matching class rows in `linear_class` via Armenian gloss name lookup
+    copied_classes = 0
+    old_lm_dict = ckpt.get("label_map")
+    src_w = src_state.get("linear_class.weight")
+    src_b = src_state.get("linear_class.bias")
+
+    if old_lm_dict and src_w is not None and src_b is not None:
+        old_lm = GlossLabelMap.from_dict(old_lm_dict)
+        for old_idx, gloss in old_lm.idx_to_gloss.items():
+            if gloss in target_label_map.gloss_to_idx and old_idx < src_w.shape[0]:
+                new_idx = target_label_map.encode(gloss)
+                if dst_state["linear_class.weight"].shape[1] == src_w.shape[1]:
+                    dst_state["linear_class.weight"][new_idx] = src_w[old_idx].to(
+                        dtype=dst_state["linear_class.weight"].dtype,
+                        device=dst_state["linear_class.weight"].device,
+                    )
+                    dst_state["linear_class.bias"][new_idx] = src_b[old_idx].to(
+                        dtype=dst_state["linear_class.bias"].dtype,
+                        device=dst_state["linear_class.bias"].device,
+                    )
+                    copied_classes += 1
+    elif (
+        src_w is not None
+        and src_b is not None
+        and src_w.shape == dst_state["linear_class.weight"].shape
+    ):
+        dst_state["linear_class.weight"] = src_w.to(
+            dtype=dst_state["linear_class.weight"].dtype,
+            device=dst_state["linear_class.weight"].device,
+        )
+        dst_state["linear_class.bias"] = src_b.to(
+            dtype=dst_state["linear_class.bias"].dtype,
+            device=dst_state["linear_class.bias"].device,
+        )
+        copied_classes = src_w.shape[0]
+
+    model.load_state_dict(dst_state)
+    logger.info(
+        "Transferred %d backbone tensors and %d/%d classifier head classes from checkpoint.",
+        copied_backbone,
+        copied_classes,
+        target_label_map.num_classes,
+    )
+
+
+def _set_backbone_trainable(model: SPOTER, trainable: bool) -> None:
+    for name, param in model.named_parameters():
+        if not name.startswith("linear_class."):
+            param.requires_grad = trainable
+
+
 def train(args):
     # Set random seeds
     random.seed(args.seed)
@@ -120,6 +202,10 @@ def train(args):
         device = torch.device("mps")
         logger.info("Using Apple Silicon MPS GPU.")
     else:
+        if getattr(args, "require_gpu", False):
+            raise RuntimeError(
+                "GPU requested (--require_gpu), but neither CUDA nor Apple MPS GPU is available."
+            )
         device = torch.device("cpu")
         logger.info("Using CPU device.")
 
@@ -154,7 +240,10 @@ def train(args):
         logger.info("Split validation set: %d train, %d val", len(train_samples), len(test_samples))
 
     # Datasets and Loaders
-    aug = GaussianNoise(mean=0.0, std=args.gaussian_std) if args.gaussian_std > 0 else None
+    if getattr(args, "no_spoter_augment", False):
+        aug = GaussianNoise(mean=0.0, std=args.gaussian_std) if args.gaussian_std > 0 else None
+    else:
+        aug = SpoterAugment(gaussian_std=args.gaussian_std)
     train_ds = LandmarkDataset(train_samples, transform=aug)
     val_ds = LandmarkDataset(test_samples, transform=None)
 
@@ -173,13 +262,31 @@ def train(args):
         nhead=args.nhead,
         num_encoder_layers=args.num_encoder_layers,
         num_decoder_layers=args.num_decoder_layers,
+        dropout=getattr(args, "dropout", 0.1),
     )
     model.to(device)
+    if device.type == "mps":
+        # PyTorch MPS fused scaled_dot_product_attention does not support attention dropout > 0;
+        # keep FFN/residual dropouts active while zeroing MHA attention-weight dropout for MPS speed.
+        for mod in model.modules():
+            if isinstance(mod, nn.MultiheadAttention):
+                mod.dropout = 0.0
+
+    pretrained_arg = getattr(args, "pretrained", None)
+    if pretrained_arg:
+        _load_pretrained_weights(model, Path(pretrained_arg), label_map, device)
+
+    freeze_epochs = getattr(args, "freeze_backbone_epochs", 0)
+    if freeze_epochs > 0:
+        logger.info("Freezing Transformer backbone for first %d epoch(s).", freeze_epochs)
+        _set_backbone_trainable(model, False)
 
     # Optimizer, Criterion, Scheduler
-    criterion = nn.CrossEntropyLoss()
+    label_smoothing = getattr(args, "label_smoothing", 0.0)
+    criterion = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
+    weight_decay = getattr(args, "weight_decay", 1e-4)
     if args.optimizer.lower() == "adamw":
-        optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+        optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=weight_decay)
     else:
         optimizer = optim.SGD(model.parameters(), lr=args.lr, momentum=0.9, nesterov=True)
 
@@ -194,8 +301,19 @@ def train(args):
     best_val_acc = 0.0
     logger.info("Starting training for %d epochs...", args.epochs)
 
+    grad_clip = getattr(args, "grad_clip", 1.0)
+
     for epoch in range(1, args.epochs + 1):
+        if freeze_epochs > 0 and epoch == freeze_epochs + 1:
+            logger.info("Unfreezing Transformer backbone at epoch %d.", epoch)
+            _set_backbone_trainable(model, True)
+            # Reset best_val_acc so unfrozen full-vocabulary checkpoints are saved
+            # rather than being blocked by frozen-backbone Slovo-only epoch 1 score.
+            best_val_acc = 0.0
+
         model.train()
+        if freeze_epochs > 0 and epoch <= freeze_epochs:
+            model.transformer.eval()
         running_loss = 0.0
         train_correct = 0
         train_total = 0
@@ -223,6 +341,8 @@ def train(args):
                 train_total += labels.size(0)
 
             loss.backward()
+            if grad_clip and grad_clip > 0:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
             optimizer.step()
             running_loss += loss.item()
 
@@ -257,6 +377,8 @@ def train(args):
                     "num_classes": num_classes,
                     "hidden_dim": args.hidden_dim,
                     "nhead": args.nhead,
+                    "num_encoder_layers": args.num_encoder_layers,
+                    "num_decoder_layers": args.num_decoder_layers,
                     "label_map": label_map.to_dict(),
                     "epoch": epoch,
                     "val_acc": val_acc,
@@ -297,7 +419,30 @@ if __name__ == "__main__":
     parser.add_argument("--num_encoder_layers", type=int, default=6, help="Encoder layers")
     parser.add_argument("--num_decoder_layers", type=int, default=6, help="Decoder layers")
     parser.add_argument(
-        "--gaussian_std", type=float, default=0.001, help="Data augmentation gaussian std"
+        "--pretrained",
+        type=str,
+        default=None,
+        help="Optional path to pretrained checkpoint (e.g. models/spoter_arsl_v1.pth) for fine-tuning",
+    )
+    parser.add_argument(
+        "--freeze_backbone_epochs",
+        type=int,
+        default=0,
+        help="Number of initial epochs to freeze Transformer backbone during fine-tuning",
+    )
+    parser.add_argument("--dropout", type=float, default=0.15, help="Transformer dropout rate")
+    parser.add_argument(
+        "--label_smoothing", type=float, default=0.05, help="Cross-entropy label smoothing"
+    )
+    parser.add_argument("--weight_decay", type=float, default=1e-4, help="AdamW weight decay")
+    parser.add_argument("--grad_clip", type=float, default=1.0, help="Max gradient norm (0=off)")
+    parser.add_argument(
+        "--gaussian_std", type=float, default=0.002, help="Data augmentation gaussian std"
+    )
+    parser.add_argument(
+        "--no_spoter_augment",
+        action="store_true",
+        help="Disable temporal/spatial SpoterAugment and use GaussianNoise only",
     )
     parser.add_argument(
         "--scheduler_factor", type=float, default=0.5, help="LR scheduler reduction factor"
@@ -306,6 +451,11 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument(
         "--force_cpu", action="store_true", help="Force CPU even if CUDA is available"
+    )
+    parser.add_argument(
+        "--require_gpu",
+        action="store_true",
+        help="Fail instead of falling back to CPU when neither CUDA nor MPS GPU is available",
     )
     args = parser.parse_args()
 

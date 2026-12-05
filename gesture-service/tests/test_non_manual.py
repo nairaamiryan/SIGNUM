@@ -66,14 +66,12 @@ class _Pred:
         self.gloss = [gloss]
         self.confidence = confidence
         self.is_ambiguous = False
-        self.candidates = []
+        self.candidates: list[object] = []
 
 
 class TestNonManualMarkerAnalyzer(unittest.TestCase):
     def test_neutral_frames_produce_no_markers(self):
-        frames = [
-            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)
-        ]
+        frames = [LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)]
         markers = analyze_segment_markers(frames)
         self.assertFalse(markers.is_question)
         self.assertFalse(markers.is_negation)
@@ -123,8 +121,7 @@ class TestNonManualMarkerAnalyzer(unittest.TestCase):
 
     def test_head_tilt_and_forward_lean_detect_question(self):
         frames = [
-            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose(tilt_dy=0.0))
-            for i in range(4)
+            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose(tilt_dy=0.0)) for i in range(4)
         ]
         frames.extend(
             LandmarkFrame(
@@ -138,9 +135,7 @@ class TestNonManualMarkerAnalyzer(unittest.TestCase):
 
     def test_single_frame_spike_does_not_trigger_question(self):
         # Baseline + neutral frames, with only one transient spike (blink / jitter)
-        frames = [
-            LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)
-        ]
+        frames = [LandmarkFrame(timestamp=i * 40, face=_face(), pose=_pose()) for i in range(10)]
         frames[7] = LandmarkFrame(
             timestamp=7 * 40,
             face=_face(brow_lift=0.025),

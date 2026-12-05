@@ -24,13 +24,13 @@ exclude = [
     "^data/",
     "^models/",
     # Offline dataset and training scripts, not part of the running service.
-    "^scripts/(download_dataset|prepare_dataset|train_spoter|evaluate)\\.py$",
+    "^scripts/(download_dataset|prepare_dataset|prepare_wikimedia_arsl|train_spoter|evaluate)\\.py$",
 ]
 ignore_missing_imports = true
 
 # Heavy or untyped ML libraries are treated as Any instead of being analysed.
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "numpy", "numpy.*", "datasets", "datasets.*", "huggingface_hub", "huggingface_hub.*"]
+module = ["torch", "torch.*", "numpy", "numpy.*", "datasets", "datasets.*", "huggingface_hub", "huggingface_hub.*", "cv2", "cv2.*", "mediapipe", "mediapipe.*"]
 follow_imports = "skip"
 ignore_missing_imports = true
 
