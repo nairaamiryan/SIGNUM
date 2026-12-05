@@ -30,6 +30,8 @@ interface CameraFeedProps {
     status?: ServerState;
     /** Shared signing-sequence lifecycle phase from the recognition pipeline (KAN-26). */
     lifecyclePhase?: LifecyclePhase;
+    /** Hides Finalize / Repeat / Restart for pages that only need the camera (KAN-50). */
+    hideRecognitionControls?: boolean;
 }
 
 const DETECTION_INTERVAL_MS = 100; // ~10 fps
@@ -64,6 +66,7 @@ export default function CameraFeed({
     onRestart,
     status,
     lifecyclePhase,
+    hideRecognitionControls = false,
 }: CameraFeedProps) {
     const { t } = useTranslation();
     const { initialize, detectFrame, close, loadError } = useHolisticLandmarks();
@@ -245,15 +248,17 @@ export default function CameraFeed({
                     </Button>
                 ) : (
                     <>
-                        <Button
-                            variant="success"
-                            onClick={finalizeRecognition}
-                            disabled={displayState !== "listening"}
-                        >
-                            <CheckCheck />
-                            {t("controls.finalize")}
-                        </Button>
-                        {onRepeat && (
+                        {!hideRecognitionControls && (
+                            <Button
+                                variant="success"
+                                onClick={finalizeRecognition}
+                                disabled={displayState !== "listening"}
+                            >
+                                <CheckCheck />
+                                {t("controls.finalize")}
+                            </Button>
+                        )}
+                        {!hideRecognitionControls && onRepeat && (
                             <Button
                                 variant="outline"
                                 onClick={onRepeat}
@@ -263,7 +268,7 @@ export default function CameraFeed({
                                 {t("controls.repeat")}
                             </Button>
                         )}
-                        {onRestart && (
+                        {!hideRecognitionControls && onRestart && (
                             <Button
                                 variant="outline"
                                 onClick={onRestart}

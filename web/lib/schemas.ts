@@ -1,6 +1,12 @@
 import { z } from "zod";
 import {
     CAPTION_TEXT_MAX_LENGTH,
+    COLLECT_EXPORT_MAX_PAGE_SIZE,
+    COLLECT_HAND_POINTS,
+    COLLECT_MAX_DURATION_MS,
+    COLLECT_MAX_FRAMES,
+    COLLECT_MIN_FRAMES,
+    COLLECT_POSE_POINTS,
     DEFAULT_LANGUAGE,
     DEFAULT_RECOGNITION_LANGUAGE,
     ExportFormat,
@@ -15,6 +21,7 @@ import {
     PASSWORD_RESET_TOKEN_MAX_LENGTH,
     TTS_MAX_TEXT_LENGTH,
 } from "./constants";
+import { COLLECTABLE_GLOSSES } from "./collection";
 
 export const registerSchema = z.object({
     email: z.string().email(),
@@ -81,6 +88,35 @@ export const captionSchema = z.object({
 
 export const practiceAttemptSchema = z.object({
     passed: z.boolean(),
+});
+
+// A landmark recording of one sign (KAN-50): compact frames, no video.
+const recordingCoordinate = z.number().finite().min(-2).max(3);
+const recordingPoint = z.tuple([recordingCoordinate, recordingCoordinate]);
+
+const recordingFrameSchema = z.object({
+    l: z.array(recordingPoint).length(COLLECT_HAND_POINTS).nullable(),
+    r: z.array(recordingPoint).length(COLLECT_HAND_POINTS).nullable(),
+    p: z.array(recordingPoint).length(COLLECT_POSE_POINTS).nullable(),
+});
+
+export const recordingSchema = z.object({
+    // The Eastern Armenian text of a dictionary sign.
+    gloss: z.string().refine((value) => COLLECTABLE_GLOSSES.has(value)),
+    language: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
+    // The user agreed that the landmarks are stored; saving without it is refused.
+    consent: z.literal(true),
+    durationMs: z
+        .number()
+        .int()
+        .min(1)
+        .max(COLLECT_MAX_DURATION_MS * 2),
+    frames: z.array(recordingFrameSchema).min(COLLECT_MIN_FRAMES).max(COLLECT_MAX_FRAMES),
+});
+
+export const recordingExportQuerySchema = z.object({
+    offset: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(COLLECT_EXPORT_MAX_PAGE_SIZE).default(100),
 });
 
 export const ttsRequestSchema = z.object({

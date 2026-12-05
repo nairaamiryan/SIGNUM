@@ -47,6 +47,8 @@ export const ERROR_MESSAGES = {
     NO_LOCAL_PASSWORD: "This account has no password",
     PASSWORD_UNCHANGED: "The new password must differ from the current one",
     INVALID_RESET_TOKEN: "The reset link is invalid or has expired",
+    RECORDING_REJECTED: "The recording did not pass the quality check",
+    RECORDING_LIMIT_REACHED: "Too many recordings of this sign",
 } as const;
 
 // --- Real-time captioning (KAN-23) ---
@@ -166,6 +168,7 @@ export const AppRoute = {
     RESET_PASSWORD: "/reset-password",
     PRACTICE: "/practice",
     UPLOAD: "/upload",
+    COLLECT: "/collect",
 } as const;
 
 export const ApiRoute = {
@@ -180,6 +183,7 @@ export const ApiRoute = {
     SESSIONS: "/api/sessions",
     CAPTIONS: "/api/captions",
     PRACTICE: "/api/practice",
+    RECORDINGS: "/api/recordings",
     TTS: "/api/tts",
 } as const;
 
@@ -239,3 +243,28 @@ export const VIDEO_ACCEPTED_EXTENSIONS = [".mp4", ".webm"] as const;
 // Text-to-Speech (KAN-42).
 export const TTS_MAX_TEXT_LENGTH = 500;
 export const TTS_CACHE_MAX_ENTRIES = 50;
+
+// Guided data collection (KAN-50). Recordings are landmark sequences, never video.
+export const COLLECT_MIN_RECORDINGS = 5; // per sign, to be useful for SPOTER training
+export const COLLECT_MAX_RECORDINGS_PER_USER = 30; // per sign and user
+export const COLLECT_COUNTDOWN_SECONDS = 3;
+export const COLLECT_MIN_DURATION_MS = 1000;
+export const COLLECT_MAX_DURATION_MS = 3000;
+export const COLLECT_MIN_FRAMES = 6;
+export const COLLECT_MAX_FRAMES = 60;
+export const COLLECT_MIN_ACTIVE_FRAMES = 6; // frames with at least one hand
+export const COLLECT_MIN_ACTIVE_RATIO = 0.5;
+export const COLLECT_MAX_MISSING_POSE_RATIO = 0.3;
+export const COLLECT_MAX_MULTIPLE_PEOPLE_RATIO = 0.2;
+export const COLLECT_HAND_POINTS = 21;
+export const COLLECT_POSE_POINTS = 17; // nose .. wrists, all SPOTER needs
+export const COLLECT_COORDINATE_DECIMALS = 4;
+export const COLLECT_EXPORT_MAX_PAGE_SIZE = 200;
+
+export const RecordingRejection = {
+    TOO_SHORT: "tooShort",
+    HANDS_MISSING: "handsMissing",
+    BODY_MISSING: "bodyMissing",
+    MULTIPLE_PEOPLE: "multiplePeople",
+} as const;
+export type RecordingRejection = (typeof RecordingRejection)[keyof typeof RecordingRejection];

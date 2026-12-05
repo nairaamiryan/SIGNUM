@@ -164,6 +164,25 @@ function init() {
         { tableName: "password_reset_tokens" },
     );
 
+    // Landmark sequences recorded on purpose to train the model (KAN-50); never video.
+    const LandmarkRecording = sequelize.define(
+        "LandmarkRecording",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            userId: { type: DataTypes.UUID, allowNull: false },
+            // Eastern Armenian (canonical) text of the recorded sign.
+            gloss: { type: DataTypes.STRING(64), allowNull: false },
+            // The variant the user chose while recording.
+            language: { type: DataTypes.STRING(8), allowNull: false },
+            frameCount: { type: DataTypes.INTEGER, allowNull: false },
+            durationMs: { type: DataTypes.INTEGER, allowNull: false },
+            frames: { type: DataTypes.JSONB, allowNull: false },
+            // When the user agreed that the landmarks are stored.
+            consentAt: { type: DataTypes.DATE, allowNull: false },
+        },
+        { tableName: "landmark_recordings" },
+    );
+
     User.hasMany(RecognitionSession, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionSession.belongsTo(User, { foreignKey: "userId" });
     RecognitionSession.hasMany(RecognizedGesture, { foreignKey: "sessionId", onDelete: "CASCADE" });
@@ -174,6 +193,8 @@ function init() {
     PracticeStats.belongsTo(User, { foreignKey: "userId" });
     User.hasMany(PasswordResetToken, { foreignKey: "userId", onDelete: "CASCADE" });
     PasswordResetToken.belongsTo(User, { foreignKey: "userId" });
+    User.hasMany(LandmarkRecording, { foreignKey: "userId", onDelete: "CASCADE" });
+    LandmarkRecording.belongsTo(User, { foreignKey: "userId" });
 }
 
 init();
@@ -184,3 +205,4 @@ export const RecognizedGesture = sequelize.models.RecognizedGesture;
 export const Caption = sequelize.models.Caption;
 export const PracticeStats = sequelize.models.PracticeStats;
 export const PasswordResetToken = sequelize.models.PasswordResetToken;
+export const LandmarkRecording = sequelize.models.LandmarkRecording;
