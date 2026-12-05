@@ -1,4 +1,4 @@
-# Guided data collection (KAN-50)
+﻿# Guided data collection
 
 Signed-in users record landmark sequences of dictionary signs on `/collect`. The recordings
 are used to train SPOTER on more Armenian data. **No video is stored**, only the positions
