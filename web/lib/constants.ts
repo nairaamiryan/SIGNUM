@@ -46,6 +46,7 @@ export const ERROR_MESSAGES = {
     EMAIL_MANAGED_BY_PROVIDER: "The email of a Google account cannot be changed",
     NO_LOCAL_PASSWORD: "This account has no password",
     PASSWORD_UNCHANGED: "The new password must differ from the current one",
+    INVALID_RESET_TOKEN: "The reset link is invalid or has expired",
 } as const;
 
 // --- Real-time captioning (KAN-23) ---
@@ -121,6 +122,24 @@ export const ProfileErrorCode = {
 } as const;
 export type ProfileErrorCode = (typeof ProfileErrorCode)[keyof typeof ProfileErrorCode];
 
+// --- Forgotten password (KAN-37) ---
+/** How long a reset link works (the ticket asks for 15-30 minutes). */
+export const PASSWORD_RESET_TTL_MINUTES = 30;
+/** A second reset email for the same account is not sent within this time. */
+export const PASSWORD_RESET_COOLDOWN_SECONDS = 60;
+export const PASSWORD_RESET_TOKEN_BYTES = 32;
+export const PASSWORD_RESET_TOKEN_MAX_LENGTH = 200;
+/** Spent or expired tokens are deleted after this many hours. */
+export const PASSWORD_RESET_RETENTION_HOURS = 24;
+export const DEFAULT_DEV_APP_URL = "http://localhost:3000";
+export const DEFAULT_EMAIL_FROM = "SIGNUM <onboarding@resend.dev>";
+
+/** Machine-readable reason of a refused reset request (`code` in the error body). */
+export const ResetErrorCode = {
+    INVALID_TOKEN: "INVALID_RESET_TOKEN",
+} as const;
+export type ResetErrorCode = (typeof ResetErrorCode)[keyof typeof ResetErrorCode];
+
 export const Language = {
     HY_AM: "hy-AM",
     HY_WM: "hy-WM",
@@ -143,6 +162,8 @@ export const AppRoute = {
     SETTINGS: "/settings",
     PROFILE: "/profile",
     DICTIONARY: "/dictionary",
+    FORGOT_PASSWORD: "/forgot-password",
+    RESET_PASSWORD: "/reset-password",
     PRACTICE: "/practice",
     UPLOAD: "/upload",
 } as const;
@@ -151,6 +172,8 @@ export const ApiRoute = {
     LOGIN: "/api/auth/login",
     REGISTER: "/api/auth/register",
     GOOGLE: "/api/auth/google",
+    FORGOT_PASSWORD: "/api/auth/forgot-password",
+    RESET_PASSWORD: "/api/auth/reset-password",
     ME: "/api/users/me",
     AVATAR: "/api/users/me/avatar",
     PASSWORD: "/api/users/me/password",

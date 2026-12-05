@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
     CAPTION_TEXT_MAX_LENGTH,
+    DEFAULT_LANGUAGE,
     DEFAULT_RECOGNITION_LANGUAGE,
     ExportFormat,
     HISTORY_MAX_PAGE_SIZE,
@@ -11,6 +12,7 @@ import {
     NAME_MAX_LENGTH,
     NlpFilter,
     PASSWORD_MIN_LENGTH,
+    PASSWORD_RESET_TOKEN_MAX_LENGTH,
     TTS_MAX_TEXT_LENGTH,
 } from "./constants";
 
@@ -57,6 +59,18 @@ export const changePasswordSchema = z.object({
 
 // The Armenian variant of a recognized sentence.
 export const languageSchema = z.enum([Language.HY_WM, Language.HY_AM]);
+
+// Asks for a password reset email (KAN-37). `language` selects the wording of the email.
+export const forgotPasswordSchema = z.object({
+    email: z.string().trim().email().max(254),
+    language: languageSchema.default(DEFAULT_LANGUAGE),
+});
+
+// Sets a new password with the token from the email.
+export const resetPasswordSchema = z.object({
+    token: z.string().min(1).max(PASSWORD_RESET_TOKEN_MAX_LENGTH),
+    password: z.string().max(200).refine(isStrongPassword),
+});
 
 export const captionSchema = z.object({
     text: z.string().min(1),
@@ -173,6 +187,22 @@ export const registerFormSchema = z
         message: "auth.validation.passwordsMismatch",
     });
 
+// Forms of the forgotten-password flow (KAN-37; messages are i18n keys).
+export const forgotPasswordFormSchema = z.object({ email: emailField });
+
+export const resetPasswordFormSchema = z
+    .object({
+        password: z
+            .string()
+            .min(PASSWORD_MIN_LENGTH, "auth.validation.passwordTooShort")
+            .refine(isStrongPassword, "profile.validation.passwordWeak"),
+        confirmPassword: z.string().min(1, "auth.validation.confirmRequired"),
+    })
+    .refine((values) => values.password === values.confirmPassword, {
+        path: ["confirmPassword"],
+        message: "auth.validation.passwordsMismatch",
+    });
+
 // Forms of the profile page (messages are i18n keys).
 export const nameFormSchema = z
     .string()
@@ -224,6 +254,8 @@ export const changePasswordFormSchema = z
 export type AccountFormValues = { name: string; email: string; currentPassword: string };
 export type ChangePasswordFormValues = z.infer<typeof changePasswordFormSchema>;
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>;
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export type SaveCaptionInput = z.infer<typeof saveCaptionSchema>;
 export type HistoryQuery = z.infer<typeof historyQuerySchema>;

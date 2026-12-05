@@ -97,6 +97,9 @@ Environment variables (see `web/.env.local.example`):
 | `LOG_LEVEL`, `LOG_DIR` | Log level and log directory |
 | `LOG_MAX_SIZE_MB`, `LOG_RETENTION_DAYS` | Log rotation size and retention |
 | `DB_SLOW_QUERY_MS` | Threshold for slow-query logging |
+| `RESEND_API_KEY` | Resend API key for the password reset email. Empty: development logs the reset link instead of sending, production sends nothing |
+| `EMAIL_FROM` | Sender of the emails, e.g. `SIGNUM <no-reply@your-domain.com>` (a domain verified in Resend) |
+| `APP_URL` | Public address of the website (`http://localhost:3000` locally); used in the link of the reset email |
 
 ### 3. Gesture service
 
@@ -172,7 +175,8 @@ Deploy the gesture service first, because the web app needs its public URL.
 1. Import the repository in Vercel.
 2. Root Directory: `web`. Framework preset: Next.js.
 3. Environment variables (Settings -> Environment Variables): all variables from
-   `web/.env.local.example` (`DATABASE_URL`, `JWT_SECRET`, `SERVICE_API_KEY`, logging variables).
+   `web/.env.local.example` (`DATABASE_URL`, `JWT_SECRET`, `SERVICE_API_KEY`, `RESEND_API_KEY`,
+   `EMAIL_FROM`, `APP_URL`, logging variables). `APP_URL` is the Vercel address of the site.
    `NEXT_PUBLIC_WS_URL` must point to the Render service: `wss://<service-name>.onrender.com/ws`.
    Note that `NEXT_PUBLIC_*` values are baked in at build time, so redeploy after changing it.
 4. Every pull request gets a Preview deployment automatically; `main` is deployed to production.
