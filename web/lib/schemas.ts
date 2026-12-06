@@ -8,6 +8,7 @@ import {
     COLLECT_MIN_FRAMES,
     COLLECT_POSE_POINTS,
     FEEDBACK_EXPORT_MAX_PAGE_SIZE,
+    FEEDBACK_GLOSS_MAX_LENGTH,
     FEEDBACK_MAX_FRAMES,
     FEEDBACK_MAX_GLOSSES,
     FEEDBACK_TEXT_MAX_LENGTH,
@@ -122,7 +123,7 @@ export const recordingSchema = z.object({
 });
 
 // A correction of a recognized sign or sentence (KAN-47).
-const feedbackGloss = z.string().min(1).max(100);
+const feedbackGloss = z.string().min(1).max(FEEDBACK_GLOSS_MAX_LENGTH);
 const feedbackSpan = z.object({
     startMs: z.number().int().min(0).max(600_000),
     endMs: z.number().int().min(0).max(600_000),
@@ -137,8 +138,9 @@ export const feedbackSchema = z
         predictedGlosses: z.array(feedbackGloss).max(FEEDBACK_MAX_GLOSSES).default([]),
         correctedText: z.string().trim().min(1).max(FEEDBACK_TEXT_MAX_LENGTH).optional(),
         // The intended signs, one per predicted gloss (the same ones when a sign was right).
+        // Free text: the intended sign may not be in the dictionary.
         correctedGlosses: z
-            .array(z.string().refine((value) => COLLECTABLE_GLOSSES.has(value)))
+            .array(z.string().trim().min(1).max(FEEDBACK_GLOSS_MAX_LENGTH))
             .min(1)
             .max(FEEDBACK_MAX_GLOSSES)
             .optional(),

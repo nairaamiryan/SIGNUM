@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { parseSession, readRawSession } from "@/lib/authStorage";
 import {
     AppRoute,
+    FEEDBACK_GLOSS_MAX_LENGTH,
     FEEDBACK_MAX_GLOSSES,
     FEEDBACK_TEXT_MAX_LENGTH,
     type Language,
@@ -56,22 +57,23 @@ export default function FeedbackAction({
     );
     const [consent, setConsent] = useState(accountOptIn);
     const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState<"error" | "limit" | "gloss" | null>(null);
+    const [failure, setFailure] = useState<"error" | "limit" | null>(null);
+    const suggestionsId = useId();
     // Taken when the form opens: the landmarks of the utterance, if the browser still has them.
     const [sequence, setSequence] = useState<LandmarkSequence | null>(null);
 
-    const options = useMemo(
+    // Only suggestions: the user may type a sign that is not in the dictionary.
+    const suggestions = useMemo(
         () =>
-            DICTIONARY_ENTRIES.map((entry) => ({
-                value: entry.am,
-                label: entryText(entry, language),
-            })).sort((a, b) => a.label.localeCompare(b.label, "hy")),
+            DICTIONARY_ENTRIES.map((entry) => entryText(entry, language)).sort((a, b) =>
+                a.localeCompare(b, "hy"),
+            ),
         [language],
     );
 
     const glossesShown = predictedGlosses.slice(0, FEEDBACK_MAX_GLOSSES);
     const textChanged = text.trim() !== predictedText.trim() && text.trim().length > 0;
-    const glossChanged = picked.some(Boolean);
+    const glossChanged = picked.some((value) => value.trim().length > 0);
     const canSend = !busy && (textChanged || glossChanged);
 
     const handleOpen = () => {
@@ -93,14 +95,12 @@ export default function FeedbackAction({
 
         let correctedGlosses: string[] | undefined;
         if (glossChanged) {
-            const resolved = glossesShown.map(
-                (gloss, index) => picked[index] || canonicalGloss(gloss),
-            );
-            if (resolved.some((gloss) => gloss === null)) {
-                setFailure("gloss");
-                return;
-            }
-            correctedGlosses = resolved as string[];
+            // A sign typed (or recognized) in either Armenian variant that is in the dictionary
+            // is stored as its canonical text; any other word is stored as typed.
+            correctedGlosses = glossesShown.map((gloss, index) => {
+                const typed = (picked[index] ?? "").trim() || gloss;
+                return canonicalGloss(typed) ?? typed;
+            });
         }
 
         const payload: FeedbackPayload = {
@@ -177,14 +177,23 @@ export default function FeedbackAction({
                             <p className="text-xs text-muted-foreground">
                                 {t("feedback.signsHint")}
                             </p>
+                            <datalist id={suggestionsId}>
+                                {suggestions.map((word) => (
+                                    <option key={word} value={word} />
+                                ))}
+                            </datalist>
                             {glossesShown.map((gloss, index) => (
                                 <label key={index} className="flex flex-wrap items-center gap-2">
                                     <span className="min-w-24" lang={language}>
                                         {gloss}
                                     </span>
-                                    <select
-                                        className="h-9 rounded-md border bg-background px-2"
+                                    <Input
+                                        className="h-9 w-56"
+                                        lang={language}
+                                        list={suggestionsId}
                                         value={picked[index] ?? ""}
+                                        maxLength={FEEDBACK_GLOSS_MAX_LENGTH}
+                                        placeholder={t("feedback.asRecognized")}
                                         aria-label={`${t("feedback.intended")}: ${gloss}`}
                                         onChange={(event) =>
                                             setPicked((current) =>
@@ -193,14 +202,7 @@ export default function FeedbackAction({
                                                 ),
                                             )
                                         }
-                                    >
-                                        <option value="">{t("feedback.asRecognized")}</option>
-                                        {options.map((option) => (
-                                            <option key={option.value} value={option.value}>
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                 </label>
                             ))}
                         </fieldset>

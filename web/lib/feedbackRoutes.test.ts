@@ -107,10 +107,21 @@ describe("POST /api/feedback", () => {
         expect(mocks.createFeedback).not.toHaveBeenCalled();
     });
 
-    it("refuses corrected signs that are unknown or do not match the predicted ones", async () => {
-        const unknown = feedback({ correctedText: undefined, correctedGlosses: ["ՉԿԱ"] });
+    it("accepts a corrected sign that is not in the dictionary", async () => {
+        const typed = feedback({ correctedText: undefined, correctedGlosses: ["  ՄԱՅՐԻԿ "] });
+
+        const response = await postFeedback(post(typed));
+
+        expect(response.status).toBe(201);
+        expect(mocks.createFeedback.mock.calls[0][1].correctedGlosses).toEqual(["ՄԱՅՐԻԿ"]);
+    });
+
+    it("refuses corrected signs that are empty, too long or do not match the predicted ones", async () => {
+        const empty = feedback({ correctedText: undefined, correctedGlosses: ["  "] });
+        const long = feedback({ correctedText: undefined, correctedGlosses: ["Ա".repeat(101)] });
         const mismatch = feedback({ correctedText: undefined, correctedGlosses: [GLOSS, OTHER] });
-        expect((await postFeedback(post(unknown))).status).toBe(400);
+        expect((await postFeedback(post(empty))).status).toBe(400);
+        expect((await postFeedback(post(long))).status).toBe(400);
         expect((await postFeedback(post(mismatch))).status).toBe(400);
     });
 

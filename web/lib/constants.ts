@@ -274,6 +274,7 @@ export type RecordingRejection = (typeof RecordingRejection)[keyof typeof Record
 // Opt-in recognition feedback and corrections (KAN-47).
 export const FEEDBACK_MAX_PER_CAPTION = 3; // corrections of one caption by one user
 export const FEEDBACK_MAX_GLOSSES = 30;
+export const FEEDBACK_GLOSS_MAX_LENGTH = 100;
 export const FEEDBACK_TEXT_MAX_LENGTH = CAPTION_TEXT_MAX_LENGTH;
 export const FEEDBACK_MAX_FRAMES = 600; // 60 s at the 10 fps of the live recognition
 export const FEEDBACK_BUFFER_MS = 60_000; // how long the browser remembers landmarks

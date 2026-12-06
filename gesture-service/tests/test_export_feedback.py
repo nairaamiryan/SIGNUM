@@ -92,6 +92,18 @@ class TestExport(unittest.TestCase):
             self.assertEqual(tensor.shape[1], 108)
             self.assertIsInstance(label, int)
 
+    def test_a_word_outside_the_label_map_is_skipped_with_a_map_and_new_without_one(self):
+        items = [feedback(f"n{i}", corrected=("ՄԱՅՐԻԿ",)) for i in range(5)]
+        recordings = ef.feedback_to_recordings(items)
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = ef.er.GlossLabelMap(idx_to_gloss={0: "ԱՅՈ"})
+            path = Path(tmp) / "lm.json"
+            existing.save(path)
+            counts = ef.er.export(recordings, Path(tmp) / "with_map", label_map_path=path)
+            fresh = ef.er.export(recordings, Path(tmp) / "fresh")
+        self.assertEqual(counts["signs"], 0)
+        self.assertEqual(fresh["signs"], 1)
+
     def test_main_reads_a_file_and_filters_the_language(self):
         items = [feedback(f"a{i}", language="hy-AM") for i in range(5)] + [
             feedback(f"w{i}", language="hy-WM") for i in range(3)

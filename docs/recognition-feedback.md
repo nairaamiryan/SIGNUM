@@ -1,4 +1,4 @@
-# Recognition feedback and corrections (KAN-47)
+# Recognition feedback and corrections
 
 Signed-in users can flag a wrongly recognized sign or sentence and say what they meant. The
 corrections are stored in PostgreSQL so that SPOTER and the language model can be improved later.
@@ -7,8 +7,10 @@ corrections are stored in PostgreSQL so that SPOTER and the language model can b
 
 - **Live captions** (`/`): every caption has a **Report / Correct** button. **History**
   (`/history`): every saved caption has the same button.
-- The form asks for the correct sentence and, for each recognized sign, the sign that was meant
-  (leave "correct as recognized" for the signs that were right). At least one change is needed.
+- The form asks for the correct sentence and, for each recognized sign, the sign that was meant,
+  typed as free text (the dictionary words are only suggested, so a word that is not in the
+  dictionary can be typed too). Leave a field empty for the signs that were right. At least one
+  change is needed.
 - Guests are sent to the login page.
 - **Landmarks** (the hand and body points of the utterance, never video) stay in the memory of
   the browser for the last 60 seconds. They can be sent only with the correction of a **live**
@@ -19,8 +21,8 @@ corrections are stored in PostgreSQL so that SPOTER and the language model can b
 ## What is stored (`recognition_feedback`, migration `20261207000000`)
 
 `userId`, `sessionId`, `captionId`, `language` (`hy-AM` / `hy-WM`), `predictedText`,
-`predictedGlosses`, `correctedText`, `correctedGlosses` (one sign per predicted sign, in the
-canonical Eastern Armenian text of the dictionary), `landmarkSequence`, `glossSpans` (where each
+`predictedGlosses`, `correctedText`, `correctedGlosses` (one sign per predicted sign; a dictionary word typed in
+either variant is stored as its canonical Eastern Armenian text, any other word as typed), `landmarkSequence`, `glossSpans` (where each
 sign is made, in milliseconds), `landmarksConsentAt`, `createdAt`. The account setting is
 `users.feedbackOptIn` (off by default). Run `npm run db:migrate` on every database.
 
@@ -46,4 +48,6 @@ python scripts/export_feedback.py --api_url https://<website> --api_key "$SERVIC
 ```
 
 Corrections without landmarks or without corrected signs are skipped for SPOTER (the corrected
-sentences remain in the database). Signs with fewer than 5 corrections are left out.
+sentences remain in the database). Signs with fewer than 5 corrections are left out. A corrected
+sign that is not in the label map is skipped when `--label_map` is given; without it a new
+class is created for it.
