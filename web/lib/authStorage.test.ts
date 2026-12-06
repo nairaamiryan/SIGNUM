@@ -16,6 +16,7 @@ const session = {
         name: "Naira",
         avatarUrl: null,
         autoSave: false,
+        feedbackOptIn: false,
         authProvider: "local" as const,
         hasPassword: true,
     },
@@ -43,6 +44,7 @@ describe("parseSession", () => {
             name: null,
             avatarUrl: null,
             autoSave: false,
+            feedbackOptIn: false,
             authProvider: "local" as const,
             hasPassword: true,
         });

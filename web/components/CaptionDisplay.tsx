@@ -27,6 +27,8 @@ interface CaptionDisplayProps {
     error: string | null;
     /** Extra controls under the latest caption, for example the Save button. */
     latestActions?: (entry: CaptionEntry) => ReactNode;
+    /** Extra controls after every earlier caption, for example "Report / Correct". */
+    entryActions?: (entry: CaptionEntry) => ReactNode;
     /** Optional TTS playback controls for the latest finalized sentence (KAN-42). */
     ttsActiveId?: string | number | null;
     ttsStatus?: TtsStatus;
@@ -71,6 +73,7 @@ export default function CaptionDisplay({
     warning,
     error,
     latestActions,
+    entryActions,
     ttsActiveId,
     ttsStatus = "idle",
     onSpeak,
@@ -303,7 +306,7 @@ export default function CaptionDisplay({
                         {earlier.map((caption) => (
                             <li
                                 key={caption.id}
-                                className="flex items-center gap-2 text-sm text-muted-foreground"
+                                className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
                             >
                                 <Badge
                                     variant={STATUS_BADGE_VARIANT[caption.status]}
@@ -312,6 +315,7 @@ export default function CaptionDisplay({
                                     {t(`caption.status.${caption.status}`)}
                                 </Badge>
                                 <span>{caption.text}</span>
+                                {entryActions?.(caption)}
                             </li>
                         ))}
                     </ul>

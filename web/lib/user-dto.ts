@@ -4,6 +4,7 @@ export interface UserRecord {
     name: string | null;
     avatarUrl?: string | null;
     autoSave?: boolean;
+    feedbackOptIn?: boolean;
     authProvider?: string;
     passwordHash?: string | null;
 }
@@ -16,6 +17,7 @@ export function toPublicUser(user: UserRecord) {
         name: user.name,
         avatarUrl: user.avatarUrl ?? null,
         autoSave: user.autoSave ?? false,
+        feedbackOptIn: user.feedbackOptIn ?? false,
         authProvider: user.authProvider === "google" ? "google" : "local",
         // Lets the profile page hide the password form for Google-only accounts.
         hasPassword: Boolean(user.passwordHash),

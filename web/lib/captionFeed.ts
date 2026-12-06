@@ -47,6 +47,9 @@ export interface PendingUtterance {
     glosses: GlossToken[];
     /** Armenian variant the signs are written in. */
     language: Language;
+    /** When the utterance was signed, in the time of the landmark frames (milliseconds). */
+    startMs: number;
+    endMs: number;
 }
 
 /** A completed caption: the final sentence of one utterance. */
@@ -60,6 +63,10 @@ export interface CaptionEntry {
     confidence: number | null;
     /** Armenian variant the sentence was recognized in; saved with the caption. */
     language: Language;
+    /** When it was signed and where each sign is, in the time of the landmark frames. */
+    startMs: number;
+    endMs: number;
+    glossSpans: Array<{ startMs: number; endMs: number }>;
 }
 
 export interface CaptionFeedState {
@@ -233,7 +240,7 @@ export function captionFeedReducer(
             };
 
         case "gloss_sequence": {
-            const { utteranceId, glosses, language } = action.message;
+            const { utteranceId, glosses, language, startMs, endMs } = action.message;
             const pending = state.pending.filter((p) => p.utteranceId !== utteranceId);
             return {
                 ...state,
@@ -242,7 +249,13 @@ export function captionFeedReducer(
                 partials: [],
                 pending: [
                     ...pending,
-                    { utteranceId, glosses, language: language ?? DEFAULT_RECOGNITION_LANGUAGE },
+                    {
+                        utteranceId,
+                        glosses,
+                        language: language ?? DEFAULT_RECOGNITION_LANGUAGE,
+                        startMs,
+                        endMs,
+                    },
                 ],
             };
         }
@@ -262,6 +275,9 @@ export function captionFeedReducer(
                         : glossText.split(" ").filter(Boolean),
                 confidence: averageConfidence(tokens),
                 language: language ?? known?.language ?? DEFAULT_RECOGNITION_LANGUAGE,
+                startMs: known?.startMs ?? 0,
+                endMs: known?.endMs ?? 0,
+                glossSpans: tokens.map((g) => ({ startMs: g.startMs, endMs: g.endMs })),
             };
             return {
                 ...state,
@@ -285,6 +301,12 @@ export function captionFeedReducer(
                     glosses,
                     confidence: averageConfidence(utterance.glosses),
                     language: utterance.language,
+                    startMs: utterance.startMs,
+                    endMs: utterance.endMs,
+                    glossSpans: utterance.glosses.map((g) => ({
+                        startMs: g.startMs,
+                        endMs: g.endMs,
+                    })),
                 });
             }
             return { ...state, pending: [], captions };

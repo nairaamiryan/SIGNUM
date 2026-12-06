@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import CameraFeed from "@/components/CameraFeed";
 import { useAuth } from "@/components/AuthProvider";
 import CaptionDisplay from "@/components/CaptionDisplay";
+import type { CaptionEntry } from "@/lib/captionFeed";
 import SaveCaption from "@/components/SaveCaption";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import { useCaptionSaving } from "@/lib/useCaptionSaving";
 import { useRecognitionSocket } from "@/lib/useRecognitionSocket";
 import { useTtsPlayback } from "@/lib/useTtsPlayback";
 import { AppRoute, ConnectionState, ServerState } from "@/lib/constants";
+import FeedbackAction from "@/components/feedback/FeedbackAction";
+import { rememberFrame, sliceSequence, type TimedFrame, toTimedFrame } from "@/lib/feedback";
 import type { LandmarkFrame } from "@/lib/useHolisticLandmarks";
 
 export default function Home() {
@@ -73,6 +76,23 @@ export default function Home() {
 
     const { reset } = feed;
 
+    // "Report / Correct" under a caption (KAN-47).
+    const renderFeedback = (entry: CaptionEntry) => (
+        <FeedbackAction
+            key={`feedback-${entry.id}`}
+            isAuthenticated={authStatus === "authenticated"}
+            predictedText={entry.text}
+            predictedGlosses={entry.glosses}
+            language={entry.language}
+            sessionId={activeSessionRef.current?.id}
+            accountOptIn={user?.feedbackOptIn === true}
+            getSequence={() =>
+                sliceSequence(recentFramesRef.current, entry.startMs, entry.endMs, entry.glossSpans)
+            }
+            onLogin={() => router.push(AppRoute.LOGIN)}
+        />
+    );
+
     const closePersistedSession = useCallback(() => {
         const persisted = activeSessionRef.current;
         if (!persisted) return;
@@ -105,6 +125,7 @@ export default function Home() {
 
     const handleStreamStopped = useCallback(() => {
         streamActiveRef.current = false;
+        recentFramesRef.current = [];
         disconnect();
         closePersistedSession();
         stopSpeaking();
@@ -119,8 +140,13 @@ export default function Home() {
         };
     }, [closePersistedSession]);
 
+    // The recent landmarks stay in the memory of the browser, so that a caption can be corrected
+    // with them later (KAN-47). They are sent only when the user agrees in the correction form.
+    const recentFramesRef = useRef<TimedFrame[]>([]);
+
     const handleLandmarksDetected = useCallback(
         (frame: LandmarkFrame) => {
+            rememberFrame(recentFramesRef.current, toTimedFrame(frame));
             send({
                 type: "landmarks",
                 timestamp: frame.timestamp,
@@ -225,16 +251,20 @@ export default function Home() {
                             onSpeak={(entry) => void speak(entry.id, entry.text, entry.language)}
                             onStopSpeak={stopSpeaking}
                             latestActions={(entry) => (
-                                <SaveCaption
-                                    key={entry.id}
-                                    entry={entry}
-                                    state={saving.stateOf(entry.id)}
-                                    isAuthenticated={authStatus === "authenticated"}
-                                    autoSaveEnabled={user?.autoSave === true}
-                                    onSave={(text) => void saving.save(entry, text)}
-                                    onLogin={() => router.push(AppRoute.LOGIN)}
-                                />
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                    <SaveCaption
+                                        key={entry.id}
+                                        entry={entry}
+                                        state={saving.stateOf(entry.id)}
+                                        isAuthenticated={authStatus === "authenticated"}
+                                        autoSaveEnabled={user?.autoSave === true}
+                                        onSave={(text) => void saving.save(entry, text)}
+                                        onLogin={() => router.push(AppRoute.LOGIN)}
+                                    />
+                                    {renderFeedback(entry)}
+                                </div>
                             )}
+                            entryActions={renderFeedback}
                         />
                     </CardContent>
                 </Card>

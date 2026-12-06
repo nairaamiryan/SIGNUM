@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useAuth } from "@/components/AuthProvider";
+import FeedbackAction from "@/components/feedback/FeedbackAction";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +53,7 @@ export default function HistoryItem({
     const [draft, setDraft] = useState(item.text);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [busy, setBusy] = useState(false);
+    const { user } = useAuth();
 
     const run = async (action: () => Promise<boolean>): Promise<boolean> => {
         setBusy(true);
@@ -244,17 +247,29 @@ export default function HistoryItem({
                 </div>
             )}
 
-            <button
-                type="button"
-                className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                aria-expanded={showDetails}
-                onClick={() => setShowDetails((open) => !open)}
-            >
-                <ChevronDown
-                    className={`size-3.5 transition-transform ${showDetails ? "rotate-180" : ""}`}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                    aria-expanded={showDetails}
+                    onClick={() => setShowDetails((open) => !open)}
+                >
+                    <ChevronDown
+                        className={`size-3.5 transition-transform ${showDetails ? "rotate-180" : ""}`}
+                    />
+                    {showDetails ? t("history.hideDetails") : t("history.details")}
+                </button>
+                <FeedbackAction
+                    isAuthenticated
+                    predictedText={item.originalText ?? item.text}
+                    predictedGlosses={item.glosses}
+                    language={item.language}
+                    sessionId={item.sessionId}
+                    captionId={item.id}
+                    accountOptIn={user?.feedbackOptIn === true}
+                    onLogin={() => undefined}
                 />
-                {showDetails ? t("history.hideDetails") : t("history.details")}
-            </button>
+            </div>
 
             {showDetails && (
                 <dl className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
