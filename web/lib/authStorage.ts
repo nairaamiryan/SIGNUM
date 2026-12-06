@@ -33,6 +33,7 @@ export function parseSession(raw: string | null): AuthSession | null {
                 name: typeof user.name === "string" ? user.name : null,
                 avatarUrl: typeof user.avatarUrl === "string" ? user.avatarUrl : null,
                 autoSave: user.autoSave === true,
+                feedbackOptIn: user.feedbackOptIn === true,
                 authProvider: user.authProvider === "google" ? "google" : "local",
                 hasPassword: user.hasPassword !== false,
             },

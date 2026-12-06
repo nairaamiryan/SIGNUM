@@ -45,6 +45,8 @@ interface AuthContextValue {
     logout: () => void;
     /** Turns auto-save of recognized sentences on or off for the account. */
     setAutoSave: (enabled: boolean) => Promise<void>;
+    /** Allows landmarks to be stored with the corrections the account sends (KAN-47). */
+    setFeedbackOptIn: (enabled: boolean) => Promise<void>;
     /** Changes name and/or email; the signed-in user is updated everywhere at once. */
     updateProfile: (changes: ProfileChanges) => Promise<AuthUser>;
     /** Uploads a (resized) picture as the profile picture. */
@@ -130,6 +132,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAutoSave: async (enabled: boolean) => {
                 if (!token) return;
                 const updated = await updateCurrentUser(token, { autoSave: enabled });
+                saveSession({ token, user: updated });
+            },
+            setFeedbackOptIn: async (enabled: boolean) => {
+                if (!token) return;
+                const updated = await updateCurrentUser(token, { feedbackOptIn: enabled });
                 saveSession({ token, user: updated });
             },
             updateProfile: async (changes) => {

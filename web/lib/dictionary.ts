@@ -68,5 +68,14 @@ export function filterEntries(
     return scored.sort((a, b) => a.rank - b.rank).map((s) => s.entry);
 }
 
+/** The canonical (Eastern Armenian) text of a recognized gloss written in either variant. */
+export function canonicalGloss(gloss: string): string | null {
+    const folded = foldForSearch(gloss);
+    const entry = DICTIONARY_ENTRIES.find(
+        (e) => foldForSearch(e.am) === folded || foldForSearch(e.wm) === folded,
+    );
+    return entry ? entry.am : null;
+}
+
 export const DICTIONARY_CATEGORIES: readonly DictionaryCategory[] =
     Object.values(DictionaryCategory);

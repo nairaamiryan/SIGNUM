@@ -20,6 +20,7 @@ export function toAuthUser(data: Partial<AuthUser> & { id: string; email: string
         name: data.name ?? null,
         avatarUrl: data.avatarUrl ?? null,
         autoSave: data.autoSave === true,
+        feedbackOptIn: data.feedbackOptIn === true,
         authProvider: data.authProvider === "google" ? "google" : "local",
         hasPassword: data.hasPassword !== false,
     };
@@ -81,7 +82,7 @@ export async function fetchCurrentUser(token: string): Promise<AuthUser> {
 /** Changes the account settings of the signed-in user and returns the updated profile. */
 export async function updateCurrentUser(
     token: string,
-    changes: { autoSave: boolean },
+    changes: { autoSave?: boolean; feedbackOptIn?: boolean },
 ): Promise<AuthUser> {
     const data = await request<Partial<AuthUser> & { id: string; email: string }>(ApiRoute.ME, {
         method: "PATCH",

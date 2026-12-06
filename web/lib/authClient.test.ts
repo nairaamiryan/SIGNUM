@@ -45,6 +45,7 @@ describe("auth requests", () => {
                 name: null,
                 avatarUrl: null,
                 autoSave: false,
+                feedbackOptIn: false,
                 authProvider: "local",
                 hasPassword: true,
             },

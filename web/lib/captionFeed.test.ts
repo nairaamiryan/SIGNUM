@@ -89,6 +89,38 @@ describe("caption feed", () => {
         expect(state.partials).toHaveLength(30);
     });
 
+    it("keeps when the utterance was signed and where each sign is (KAN-47)", () => {
+        const glosses = [
+            { ...token("A", 0.9), startMs: 1200, endMs: 1800 },
+            { ...token("B", 0.5), startMs: 2000, endMs: 2600 },
+        ];
+        const sequence = { ...glossSequence(4, glosses), startMs: 1200, endMs: 2600 };
+
+        const state = run(
+            { type: "gloss_sequence", message: sequence },
+            { type: "sentence", message: sentence(4) },
+        );
+
+        expect(state.captions[0]).toMatchObject({
+            startMs: 1200,
+            endMs: 2600,
+            glossSpans: [
+                { startMs: 1200, endMs: 1800 },
+                { startMs: 2000, endMs: 2600 },
+            ],
+        });
+    });
+
+    it("keeps the time of an utterance whose sentence never came", () => {
+        const sequence = { ...glossSequence(5), startMs: 500, endMs: 900 };
+        const state = run(
+            { type: "gloss_sequence", message: sequence },
+            { type: "pending_timeout" },
+        );
+        expect(state.captions[0]).toMatchObject({ startMs: 500, endMs: 900 });
+        expect(state.captions[0].glossSpans).toHaveLength(2);
+    });
+
     it("uses glossText when a sentence arrives without a known gloss sequence", () => {
         const state = run({
             type: "sentence",

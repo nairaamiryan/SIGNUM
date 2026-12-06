@@ -77,6 +77,8 @@ function init() {
             avatarUrl: { type: DataTypes.TEXT },
             // Save every recognized sentence to the history without a click.
             autoSave: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+            // Opt-in: landmarks may be stored with the corrections the user sends (KAN-47).
+            feedbackOptIn: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         },
         { tableName: "users" },
     );
@@ -183,6 +185,36 @@ function init() {
         { tableName: "landmark_recordings" },
     );
 
+    // Corrections of misrecognized signs or sentences, with the landmarks of the utterance
+    // only when the user agreed (KAN-47).
+    const RecognitionFeedback = sequelize.define(
+        "RecognitionFeedback",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            userId: { type: DataTypes.UUID, allowNull: false },
+            sessionId: { type: DataTypes.UUID },
+            captionId: { type: DataTypes.UUID },
+            // The Armenian variant the utterance was recognized in.
+            language: { type: DataTypes.STRING(8), allowNull: false },
+            predictedText: { type: DataTypes.TEXT, allowNull: false, defaultValue: "" },
+            predictedGlosses: {
+                type: DataTypes.ARRAY(DataTypes.STRING),
+                allowNull: false,
+                defaultValue: [],
+            },
+            correctedText: { type: DataTypes.TEXT },
+            // One intended sign (hy-AM text) per predicted gloss.
+            correctedGlosses: { type: DataTypes.ARRAY(DataTypes.STRING) },
+            // Compact frames with their time; null unless the user opted in.
+            landmarkSequence: { type: DataTypes.JSONB },
+            // Where every predicted sign is made in the sequence (milliseconds).
+            glossSpans: { type: DataTypes.JSONB },
+            // When the user agreed that the landmarks are stored; set with landmarkSequence.
+            landmarksConsentAt: { type: DataTypes.DATE },
+        },
+        { tableName: "recognition_feedback" },
+    );
+
     User.hasMany(RecognitionSession, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionSession.belongsTo(User, { foreignKey: "userId" });
     RecognitionSession.hasMany(RecognizedGesture, { foreignKey: "sessionId", onDelete: "CASCADE" });
@@ -195,6 +227,8 @@ function init() {
     PasswordResetToken.belongsTo(User, { foreignKey: "userId" });
     User.hasMany(LandmarkRecording, { foreignKey: "userId", onDelete: "CASCADE" });
     LandmarkRecording.belongsTo(User, { foreignKey: "userId" });
+    User.hasMany(RecognitionFeedback, { foreignKey: "userId", onDelete: "CASCADE" });
+    RecognitionFeedback.belongsTo(User, { foreignKey: "userId" });
 }
 
 init();
@@ -206,3 +240,4 @@ export const Caption = sequelize.models.Caption;
 export const PracticeStats = sequelize.models.PracticeStats;
 export const PasswordResetToken = sequelize.models.PasswordResetToken;
 export const LandmarkRecording = sequelize.models.LandmarkRecording;
+export const RecognitionFeedback = sequelize.models.RecognitionFeedback;
