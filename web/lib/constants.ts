@@ -49,6 +49,7 @@ export const ERROR_MESSAGES = {
     INVALID_RESET_TOKEN: "The reset link is invalid or has expired",
     RECORDING_REJECTED: "The recording did not pass the quality check",
     RECORDING_LIMIT_REACHED: "Too many recordings of this sign",
+    FEEDBACK_LIMIT_REACHED: "Too many corrections were sent for this caption",
 } as const;
 
 // --- Real-time captioning (KAN-23) ---
@@ -184,6 +185,7 @@ export const ApiRoute = {
     CAPTIONS: "/api/captions",
     PRACTICE: "/api/practice",
     RECORDINGS: "/api/recordings",
+    FEEDBACK: "/api/feedback",
     TTS: "/api/tts",
 } as const;
 
@@ -268,3 +270,13 @@ export const RecordingRejection = {
     MULTIPLE_PEOPLE: "multiplePeople",
 } as const;
 export type RecordingRejection = (typeof RecordingRejection)[keyof typeof RecordingRejection];
+
+// Opt-in recognition feedback and corrections (KAN-47).
+export const FEEDBACK_MAX_PER_CAPTION = 3; // corrections of one caption by one user
+export const FEEDBACK_MAX_GLOSSES = 30;
+export const FEEDBACK_GLOSS_MAX_LENGTH = 100;
+export const FEEDBACK_TEXT_MAX_LENGTH = CAPTION_TEXT_MAX_LENGTH;
+export const FEEDBACK_MAX_FRAMES = 600; // 60 s at the 10 fps of the live recognition
+export const FEEDBACK_BUFFER_MS = 60_000; // how long the browser remembers landmarks
+export const FEEDBACK_MARGIN_MS = 300; // taken before and after the utterance
+export const FEEDBACK_EXPORT_MAX_PAGE_SIZE = 100;

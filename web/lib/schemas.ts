@@ -7,6 +7,11 @@ import {
     COLLECT_MAX_FRAMES,
     COLLECT_MIN_FRAMES,
     COLLECT_POSE_POINTS,
+    FEEDBACK_EXPORT_MAX_PAGE_SIZE,
+    FEEDBACK_GLOSS_MAX_LENGTH,
+    FEEDBACK_MAX_FRAMES,
+    FEEDBACK_MAX_GLOSSES,
+    FEEDBACK_TEXT_MAX_LENGTH,
     DEFAULT_LANGUAGE,
     DEFAULT_RECOGNITION_LANGUAGE,
     ExportFormat,
@@ -51,12 +56,15 @@ export const updateUserSchema = z
         // Needed to change the email of a password account.
         currentPassword: z.string().min(1).max(200).optional(),
         autoSave: z.boolean().optional(),
+        // Allows landmarks to be stored with the corrections the user sends (KAN-47).
+        feedbackOptIn: z.boolean().optional(),
     })
     .refine(
         (values) =>
             values.name !== undefined ||
             values.email !== undefined ||
-            values.autoSave !== undefined,
+            values.autoSave !== undefined ||
+            values.feedbackOptIn !== undefined,
     );
 
 export const changePasswordSchema = z.object({
@@ -94,7 +102,7 @@ export const practiceAttemptSchema = z.object({
 const recordingCoordinate = z.number().finite().min(-2).max(3);
 const recordingPoint = z.tuple([recordingCoordinate, recordingCoordinate]);
 
-const recordingFrameSchema = z.object({
+export const recordingFrameSchema = z.object({
     l: z.array(recordingPoint).length(COLLECT_HAND_POINTS).nullable(),
     r: z.array(recordingPoint).length(COLLECT_HAND_POINTS).nullable(),
     p: z.array(recordingPoint).length(COLLECT_POSE_POINTS).nullable(),
@@ -112,6 +120,62 @@ export const recordingSchema = z.object({
         .min(1)
         .max(COLLECT_MAX_DURATION_MS * 2),
     frames: z.array(recordingFrameSchema).min(COLLECT_MIN_FRAMES).max(COLLECT_MAX_FRAMES),
+});
+
+// A correction of a recognized sign or sentence (KAN-47).
+const feedbackGloss = z.string().min(1).max(FEEDBACK_GLOSS_MAX_LENGTH);
+const feedbackSpan = z.object({
+    startMs: z.number().int().min(0).max(600_000),
+    endMs: z.number().int().min(0).max(600_000),
+});
+
+export const feedbackSchema = z
+    .object({
+        sessionId: z.string().uuid().optional(),
+        captionId: z.string().uuid().optional(),
+        language: languageSchema,
+        predictedText: z.string().trim().max(FEEDBACK_TEXT_MAX_LENGTH).default(""),
+        predictedGlosses: z.array(feedbackGloss).max(FEEDBACK_MAX_GLOSSES).default([]),
+        correctedText: z.string().trim().min(1).max(FEEDBACK_TEXT_MAX_LENGTH).optional(),
+        // The intended signs, one per predicted gloss (the same ones when a sign was right).
+        // Free text: the intended sign may not be in the dictionary.
+        correctedGlosses: z
+            .array(z.string().trim().min(1).max(FEEDBACK_GLOSS_MAX_LENGTH))
+            .min(1)
+            .max(FEEDBACK_MAX_GLOSSES)
+            .optional(),
+        // The choice of the user for this correction; without it the account setting decides.
+        consent: z.boolean().optional(),
+        landmarkSequence: z
+            .object({
+                frames: z
+                    .array(recordingFrameSchema.extend({ t: z.number().int().min(0).max(600_000) }))
+                    .min(COLLECT_MIN_FRAMES)
+                    .max(FEEDBACK_MAX_FRAMES),
+                glossSpans: z.array(feedbackSpan).max(FEEDBACK_MAX_GLOSSES).default([]),
+            })
+            .optional(),
+    })
+    .refine((v) => v.correctedText !== undefined || v.correctedGlosses !== undefined, {
+        message: "A correction needs a corrected text or corrected glosses",
+    })
+    .refine(
+        (v) =>
+            v.correctedGlosses === undefined ||
+            v.correctedGlosses.length === v.predictedGlosses.length,
+        { message: "Corrected glosses must match the predicted ones" },
+    )
+    .refine(
+        (v) =>
+            v.landmarkSequence === undefined ||
+            v.landmarkSequence.glossSpans.length === 0 ||
+            v.landmarkSequence.glossSpans.length === v.predictedGlosses.length,
+        { message: "There must be one span per predicted gloss" },
+    );
+
+export const feedbackExportQuerySchema = z.object({
+    offset: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(FEEDBACK_EXPORT_MAX_PAGE_SIZE).default(50),
 });
 
 export const recordingExportQuerySchema = z.object({

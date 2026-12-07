@@ -221,6 +221,8 @@ export interface AuthUser {
     avatarUrl: string | null;
     /** Save every recognized sentence to the history without a click. */
     autoSave: boolean;
+    /** Landmarks may be stored with the corrections the user sends (KAN-47). */
+    feedbackOptIn: boolean;
     /** "google" accounts have a fixed email and may have no password. */
     authProvider: "local" | "google";
     /** False for accounts that only sign in with Google. */

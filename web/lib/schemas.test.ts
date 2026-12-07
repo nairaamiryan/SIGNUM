@@ -110,6 +110,10 @@ describe("profile schemas", () => {
     it("accepts a name, an email or the auto-save flag, but not an empty update", () => {
         expect(updateUserSchema.safeParse({ name: " Naira " }).data?.name).toBe("Naira");
         expect(updateUserSchema.safeParse({ email: "new@example.com" }).success).toBe(true);
+        expect(updateUserSchema.safeParse({ feedbackOptIn: true }).data).toEqual({
+            feedbackOptIn: true,
+        });
+        expect(updateUserSchema.safeParse({ feedbackOptIn: "yes" }).success).toBe(false);
         expect(updateUserSchema.safeParse({ autoSave: true }).success).toBe(true);
         expect(updateUserSchema.safeParse({}).success).toBe(false);
         expect(updateUserSchema.safeParse({ currentPassword: "x" }).success).toBe(false);
