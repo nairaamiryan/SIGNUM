@@ -10,7 +10,6 @@ describe.skipIf(!databaseUrl)("landmark recordings in PostgreSQL", () => {
     type Repo = typeof import("./repositories/recordings");
     let db: Db;
     let repo: Repo;
-    let constants: typeof import("./constants");
 
     const createdUsers: string[] = [];
     const point: [number, number] = [0.5, 0.25];
@@ -38,7 +37,6 @@ describe.skipIf(!databaseUrl)("landmark recordings in PostgreSQL", () => {
         process.env.DATABASE_URL = databaseUrl;
         db = await import("./db");
         repo = await import("./repositories/recordings");
-        constants = await import("./constants");
     });
 
     afterAll(async () => {
@@ -78,17 +76,16 @@ describe.skipIf(!databaseUrl)("landmark recordings in PostgreSQL", () => {
         expect(data.userId).toBe(userId);
     });
 
-    it("refuses a user's recording over the limit", async () => {
+    it("lets a user record the same sign more than 30 times", async () => {
         const userId = await newUser();
-        const gloss = `ՍԱՀՄԱՆ-${Date.now()}`;
-        for (let i = 0; i < constants.COLLECT_MAX_RECORDINGS_PER_USER; i++) {
-            await repo.createRecording(userId, sample(gloss));
+        const gloss = `ԲԱԶՄԱԿԻ-${Date.now()}`;
+        for (let i = 0; i < 32; i++) {
+            expect(await repo.createRecording(userId, sample(gloss))).toMatchObject({
+                id: expect.any(String),
+            });
         }
 
-        expect(await repo.createRecording(userId, sample(gloss))).toBeNull();
-        expect((await repo.getRecordingProgress(userId))[gloss].mine).toBe(
-            constants.COLLECT_MAX_RECORDINGS_PER_USER,
-        );
+        expect((await repo.getRecordingProgress(userId))[gloss]).toEqual({ mine: 32, total: 32 });
     });
 
     it("exports recordings page by page without the user", async () => {

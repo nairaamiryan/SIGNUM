@@ -150,6 +150,12 @@ describe("progress", () => {
         expect(todo[todo.length - 1]).toBe(second);
     });
 
+    it("includes the signs users created when they are given", () => {
+        const first = DICTIONARY_ENTRIES[0].am;
+        const todo = signsToRecord({ [first]: { mine: 9, total: 9 } }, [first, "ՆՈՐ"]);
+        expect(todo).toEqual(["ՆՈՐ"]);
+    });
+
     it("knows every dictionary sign", () => {
         expect(COLLECTABLE_GLOSSES.size).toBe(DICTIONARY_ENTRIES.length);
         expect(COLLECTABLE_GLOSSES.has(DICTIONARY_ENTRIES[0].am)).toBe(true);

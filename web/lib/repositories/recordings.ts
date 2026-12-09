@@ -1,6 +1,5 @@
 import { QueryTypes } from "sequelize";
 import { LandmarkRecording, sequelize } from "@/lib/db";
-import { COLLECT_MAX_RECORDINGS_PER_USER } from "@/lib/constants";
 import type { RecordingFrame, RecordingProgress } from "@/lib/collection";
 import type { Language } from "@/lib/constants";
 
@@ -40,15 +39,12 @@ export async function getRecordingProgress(userId: string): Promise<RecordingPro
     return progress;
 }
 
-/** Saves a recording, or returns null when the user already recorded this sign too often. */
+/** Saves a recording. A user can record the same sign as often as they like. */
 export async function createRecording(
     userId: string,
     data: NewRecording,
     now: Date = new Date(),
-): Promise<{ id: string } | null> {
-    const existing = await LandmarkRecording.count({ where: { userId, gloss: data.gloss } });
-    if (existing >= COLLECT_MAX_RECORDINGS_PER_USER) return null;
-
+): Promise<{ id: string }> {
     const row = await LandmarkRecording.create({
         userId,
         gloss: data.gloss,

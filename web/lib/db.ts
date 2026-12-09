@@ -185,6 +185,20 @@ function init() {
         { tableName: "landmark_recordings" },
     );
 
+    // Signs added by users on the collect page, on top of the dictionary (KAN-52). Their
+    // recordings are stored in `landmark_recordings` under the same gloss.
+    const CustomSign = sequelize.define(
+        "CustomSign",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            // The text of the sign, upper case, as it is used for the recordings.
+            gloss: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+            // Who created it; stays null when that account is deleted.
+            createdBy: { type: DataTypes.UUID },
+        },
+        { tableName: "custom_signs" },
+    );
+
     // Corrections of misrecognized signs or sentences, with the landmarks of the utterance
     // only when the user agreed (KAN-47).
     const RecognitionFeedback = sequelize.define(
@@ -227,6 +241,8 @@ function init() {
     PasswordResetToken.belongsTo(User, { foreignKey: "userId" });
     User.hasMany(LandmarkRecording, { foreignKey: "userId", onDelete: "CASCADE" });
     LandmarkRecording.belongsTo(User, { foreignKey: "userId" });
+    User.hasMany(CustomSign, { foreignKey: "createdBy", onDelete: "SET NULL" });
+    CustomSign.belongsTo(User, { foreignKey: "createdBy" });
     User.hasMany(RecognitionFeedback, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionFeedback.belongsTo(User, { foreignKey: "userId" });
 }
@@ -240,4 +256,5 @@ export const Caption = sequelize.models.Caption;
 export const PracticeStats = sequelize.models.PracticeStats;
 export const PasswordResetToken = sequelize.models.PasswordResetToken;
 export const LandmarkRecording = sequelize.models.LandmarkRecording;
+export const CustomSign = sequelize.models.CustomSign;
 export const RecognitionFeedback = sequelize.models.RecognitionFeedback;

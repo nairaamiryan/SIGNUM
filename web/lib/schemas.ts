@@ -26,7 +26,6 @@ import {
     PASSWORD_RESET_TOKEN_MAX_LENGTH,
     TTS_MAX_TEXT_LENGTH,
 } from "./constants";
-import { COLLECTABLE_GLOSSES } from "./collection";
 
 export const registerSchema = z.object({
     email: z.string().email(),
@@ -108,9 +107,13 @@ export const recordingFrameSchema = z.object({
     p: z.array(recordingPoint).length(COLLECT_POSE_POINTS).nullable(),
 });
 
+// A new sign created on the collect page (KAN-52).
+export const customSignSchema = z.object({ name: z.string().max(200) });
+
 export const recordingSchema = z.object({
-    // The Eastern Armenian text of a dictionary sign.
-    gloss: z.string().refine((value) => COLLECTABLE_GLOSSES.has(value)),
+    // The Eastern Armenian text of a dictionary sign or the text of a sign created by a user;
+    // the route checks that the sign exists.
+    gloss: z.string().min(1).max(64),
     language: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
     // The user agreed that the landmarks are stored; saving without it is refused.
     consent: z.literal(true),

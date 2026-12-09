@@ -130,9 +130,15 @@ export function remaining(count: number): number {
     return Math.max(0, COLLECT_MIN_RECORDINGS - count);
 }
 
-/** Signs with fewer than the minimum recordings, fewest first (what to record next). */
-export function signsToRecord(progress: RecordingProgress): string[] {
-    return DICTIONARY_ENTRIES.map((entry) => entry.am)
+/**
+ * Signs with fewer than the minimum recordings, fewest first (what to record next).
+ * `glosses` are the signs on offer: the dictionary, plus the ones users created.
+ */
+export function signsToRecord(
+    progress: RecordingProgress,
+    glosses: readonly string[] = DICTIONARY_ENTRIES.map((entry) => entry.am),
+): string[] {
+    return glosses
         .filter((gloss) => !isComplete(progress[gloss]?.total ?? 0))
         .sort((a, b) => (progress[a]?.total ?? 0) - (progress[b]?.total ?? 0));
 }

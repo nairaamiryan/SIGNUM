@@ -4,9 +4,11 @@ const mocks = vi.hoisted(() => ({
     createRecording: vi.fn(),
     getRecordingProgress: vi.fn(),
     listRecordingsForExport: vi.fn(),
+    customSignExists: vi.fn(),
 }));
 
 vi.mock("@/lib/repositories/recordings", () => mocks);
+vi.mock("@/lib/repositories/customSigns", () => ({ customSignExists: mocks.customSignExists }));
 vi.mock("@/lib/db", () => ({}));
 // The secret of the tokens is read when the module loads, so the check is replaced.
 vi.mock("@/lib/auth", () => ({
@@ -50,6 +52,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     process.env.SERVICE_API_KEY = "service-key";
     mocks.createRecording.mockResolvedValue({ id: "rec-1" });
+    mocks.customSignExists.mockResolvedValue(false);
     mocks.getRecordingProgress.mockResolvedValue({ [GLOSS]: { mine: 1, total: 3 } });
 });
 
@@ -83,6 +86,22 @@ describe("POST /api/recordings", () => {
     it("refuses an unknown sign", async () => {
         const response = await postRecording(post(recording({ gloss: "ՉԿԱ" })));
         expect(response.status).toBe(400);
+        expect(mocks.customSignExists).toHaveBeenCalledWith("ՉԿԱ");
+        expect(mocks.createRecording).not.toHaveBeenCalled();
+    });
+
+    it("saves a recording of a sign that a user created", async () => {
+        mocks.customSignExists.mockResolvedValue(true);
+
+        const response = await postRecording(post(recording({ gloss: "ՆՈՐ ԲԱՌ" })));
+
+        expect(response.status).toBe(201);
+        expect(mocks.createRecording.mock.calls[0][1]).toMatchObject({ gloss: "ՆՈՐ ԲԱՌ" });
+    });
+
+    it("does not look a dictionary sign up in the created signs", async () => {
+        await postRecording(post(recording()));
+        expect(mocks.customSignExists).not.toHaveBeenCalled();
     });
 
     it("refuses malformed frames and invalid JSON", async () => {
@@ -101,9 +120,11 @@ describe("POST /api/recordings", () => {
         expect(mocks.createRecording).not.toHaveBeenCalled();
     });
 
-    it("answers 409 when the user recorded the sign too often", async () => {
-        mocks.createRecording.mockResolvedValue(null);
-        expect((await postRecording(post(recording()))).status).toBe(409);
+    it("has no limit of recordings per user and sign", async () => {
+        for (let i = 0; i < 35; i++) {
+            expect((await postRecording(post(recording()))).status).toBe(201);
+        }
+        expect(mocks.createRecording).toHaveBeenCalledTimes(35);
     });
 });
 
