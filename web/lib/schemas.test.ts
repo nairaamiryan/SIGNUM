@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     changePasswordFormSchema,
     changePasswordSchema,
+    createCustomGestureSchema,
     forgotPasswordFormSchema,
     forgotPasswordSchema,
     googleAuthSchema,
@@ -10,6 +11,7 @@ import {
     makeAccountFormSchema,
     practiceAttemptSchema,
     registerFormSchema,
+    renameCustomGestureSchema,
     resetPasswordFormSchema,
     resetPasswordSchema,
     ttsRequestSchema,
@@ -300,5 +302,49 @@ describe("resetPasswordFormSchema", () => {
                 resetPasswordFormSchema.safeParse({ ...valid, confirmPassword: "other1" }),
             ),
         ).toBe("auth.validation.passwordsMismatch");
+    });
+});
+
+describe("customGestureSchemas", () => {
+    const hand21 = Array.from({ length: 21 }, () => [0.1, 0.2] as [number, number]);
+    const sample = Array.from({ length: 6 }, () => ({
+        l: null,
+        r: hand21,
+        p: null,
+    }));
+
+    it("accepts 3 to 5 valid samples and trims the label", () => {
+        const parsed = createCustomGestureSchema.parse({
+            label: "  ՆԱԻՐԱ  ",
+            language: "hy-WM",
+            samples: [sample, sample, sample],
+        });
+        expect(parsed.label).toBe("ՆԱԻՐԱ");
+        expect(parsed.samples).toHaveLength(3);
+    });
+
+    it("rejects fewer than 3 or more than 5 samples", () => {
+        expect(
+            createCustomGestureSchema.safeParse({
+                label: "ՆԱԻՐԱ",
+                language: "hy-WM",
+                samples: [sample, sample],
+            }).success,
+        ).toBe(false);
+
+        expect(
+            createCustomGestureSchema.safeParse({
+                label: "ՆԱԻՐԱ",
+                language: "hy-WM",
+                samples: [sample, sample, sample, sample, sample, sample],
+            }).success,
+        ).toBe(false);
+    });
+
+    it("validates renameCustomGestureSchema", () => {
+        expect(renameCustomGestureSchema.parse({ label: " ԵՐԵՒԱՆ " })).toEqual({
+            label: "ԵՐԵՒԱՆ",
+        });
+        expect(renameCustomGestureSchema.safeParse({ label: "   " }).success).toBe(false);
     });
 });

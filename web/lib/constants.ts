@@ -169,6 +169,7 @@ export const AppRoute = {
     PRACTICE: "/practice",
     UPLOAD: "/upload",
     COLLECT: "/collect",
+    GESTURES: "/gestures",
 } as const;
 
 export const ApiRoute = {
@@ -187,6 +188,7 @@ export const ApiRoute = {
     SIGNS: "/api/signs",
     FEEDBACK: "/api/feedback",
     TTS: "/api/tts",
+    CUSTOM_GESTURES: "/api/custom-gestures",
 } as const;
 
 export const HttpStatus = {
@@ -248,6 +250,11 @@ export const TTS_CACHE_MAX_ENTRIES = 50;
 
 // Guided data collection (KAN-50). Recordings are landmark sequences, never video.
 export const COLLECT_MIN_RECORDINGS = 5; // per sign, to be useful for SPOTER training
+
+// User-defined custom personal gestures (KAN-48).
+export const CUSTOM_GESTURE_MIN_SAMPLES = 3;
+export const CUSTOM_GESTURE_MAX_SAMPLES = 5;
+export const CUSTOM_GESTURE_LABEL_MAX_LENGTH = 80;
 export const COLLECT_CUSTOM_SIGN_MAX_LENGTH = 40; // characters of a new sign created by a user
 export const COLLECT_COUNTDOWN_SECONDS = 3;
 export const COLLECT_MIN_DURATION_MS = 1000;

@@ -12,6 +12,7 @@ from enum import Enum
 
 from constants import DEFAULT_LANGUAGE, SESSION_IDLE_TIMEOUT_SECONDS
 from continuous import ContinuousGestureProcessor
+from custom_gestures import CustomGestureMatcher
 from edge_cases import EdgeCaseGuard
 from gloss_sequence import GlossSequenceProcessor
 from landmark_buffer import LandmarkBuffer, LandmarkFrame
@@ -49,6 +50,8 @@ class Session:
     edge_guard: EdgeCaseGuard = field(default_factory=EdgeCaseGuard)
     # Non-manual marker analyzer from face/pose landmarks (KAN-46).
     non_manual: NonManualMarkerAnalyzer = field(default_factory=NonManualMarkerAnalyzer)
+    # User-defined personal custom gesture matcher (KAN-48).
+    custom_matcher: CustomGestureMatcher = field(default_factory=CustomGestureMatcher)
 
     def __post_init__(self) -> None:
         # Gloss sequence processor bound to this session (KAN-18).

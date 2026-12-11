@@ -100,6 +100,31 @@ class BackendPersistenceClient:
             payload["confidence"] = max(0.0, min(1.0, float(confidence)))
         self._enqueue(f"/api/internal/sessions/{session_id}/captions", payload)
 
+    def fetch_session_custom_gestures(self, session_id: str) -> list[dict]:
+        """Fetch custom personal gestures for the user owning `session_id` (KAN-48)."""
+        if not self.enabled or not session_id:
+            return []
+        url = f"{self.base_url}/api/internal/sessions/{session_id}/custom-gestures"
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"x-service-key": self.service_key},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                gestures = data.get("gestures")
+                return gestures if isinstance(gestures, list) else []
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                logger.warning(
+                    "Fetching custom gestures for %s failed with HTTP %s", session_id, exc.code
+                )
+            return []
+        except Exception as exc:
+            logger.debug("Fetching custom gestures for %s skipped: %s", session_id, exc)
+            return []
+
     def _worker(self) -> None:
         while True:
             path, payload = self._queue.get()

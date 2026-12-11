@@ -267,3 +267,19 @@ export interface PracticeStats {
     bestStreak: number;
     lastPracticedAt: string | null;
 }
+
+export interface CustomGestureSampleFrame {
+    l: Array<[number, number]> | null;
+    r: Array<[number, number]> | null;
+    p: Array<[number, number]> | null;
+}
+
+export interface CustomGestureItem {
+    id: string;
+    label: string;
+    language: Language;
+    sampleCount: number;
+    samples: CustomGestureSampleFrame[][];
+    createdAt: string;
+    updatedAt: string;
+}
