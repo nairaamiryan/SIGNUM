@@ -15,8 +15,6 @@ import { Input } from "@/components/ui/input";
 import { parseSession, readRawSession } from "@/lib/authStorage";
 import {
     assessCapture,
-    isComplete,
-    remaining,
     type RecordingProgress,
     signsToRecord,
     toRecordingFrame,
@@ -27,7 +25,6 @@ import {
     COLLECT_CUSTOM_SIGN_MAX_LENGTH,
     COLLECT_MAX_DURATION_MS,
     COLLECT_MIN_DURATION_MS,
-    COLLECT_MIN_RECORDINGS,
     DictionaryCategory,
     DICTIONARY_SEARCH_MAX_LENGTH,
     Language,
@@ -225,7 +222,6 @@ export default function CollectSession() {
             setOutcome(null);
         }
     };
-    const allDone = signsToRecord(progress, glosses).length === 0;
 
     if (authStatus === "loading") return null;
 
@@ -242,7 +238,6 @@ export default function CollectSession() {
         );
     }
 
-    const percent = counts ? Math.min(100, (counts.total / COLLECT_MIN_RECORDINGS) * 100) : 0;
     const canRecord = !!selected && consent && cameraOn && !busy;
 
     return (
@@ -288,8 +283,13 @@ export default function CollectSession() {
                         />
                     </div>
 
-                    <Button variant="outline" size="sm" onClick={pickNext} disabled={allDone}>
-                        {allDone ? t("collect.allDone") : t("collect.nextSign")}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={pickNext}
+                        disabled={glosses.length === 0}
+                    >
+                        {t("collect.nextSign")}
                     </Button>
 
                     <ul className="max-h-80 overflow-y-auto rounded-md border" role="listbox">
@@ -335,7 +335,7 @@ export default function CollectSession() {
                                         )}
                                     >
                                         <span className="flex items-center gap-2">
-                                            {isComplete(total) ? (
+                                            {total > 0 ? (
                                                 <CheckCircle2 className="size-4 text-emerald-600" />
                                             ) : (
                                                 <Circle className="size-4 text-muted-foreground" />
@@ -359,46 +359,20 @@ export default function CollectSession() {
             <div className="flex flex-col gap-4">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle>
                             <span>
                                 {selectedEntry
                                     ? `${t("collect.selected")}: ${entryText(selectedEntry, variant)}`
                                     : t("collect.pickSign")}
                             </span>
-                            {counts && (
-                                <Badge variant={isComplete(counts.total) ? "default" : "secondary"}>
-                                    {isComplete(counts.total)
-                                        ? t("collect.complete")
-                                        : t("collect.remaining", {
-                                              count: remaining(counts.total),
-                                          })}
-                                </Badge>
-                            )}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-3">
                         {counts && (
-                            <div className="flex flex-col gap-1">
-                                <div
-                                    role="progressbar"
-                                    aria-valuemin={0}
-                                    aria-valuemax={COLLECT_MIN_RECORDINGS}
-                                    aria-valuenow={Math.min(counts.total, COLLECT_MIN_RECORDINGS)}
-                                    className="h-2 overflow-hidden rounded-full bg-muted"
-                                >
-                                    <div
-                                        className="h-full bg-primary transition-all"
-                                        style={{ width: `${percent}%` }}
-                                    />
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    {t("collect.progress", {
-                                        total: counts.total,
-                                        min: COLLECT_MIN_RECORDINGS,
-                                    })}{" "}
-                                    · {t("collect.mine", { count: counts.mine })}
-                                </p>
-                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                {t("collect.recordingsCount", { count: counts.total })} ·{" "}
+                                {t("collect.mine", { count: counts.mine })}
+                            </p>
                         )}
                         <p className="text-sm text-muted-foreground">{t("collect.instructions")}</p>
                     </CardContent>

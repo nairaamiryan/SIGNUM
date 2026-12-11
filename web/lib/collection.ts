@@ -7,7 +7,6 @@ import {
     COLLECT_MIN_ACTIVE_FRAMES,
     COLLECT_MIN_ACTIVE_RATIO,
     COLLECT_MIN_FRAMES,
-    COLLECT_MIN_RECORDINGS,
     COLLECT_POSE_POINTS,
     RecordingRejection,
 } from "./constants";
@@ -121,24 +120,13 @@ export const COLLECTABLE_GLOSSES: ReadonlySet<string> = new Set(
     DICTIONARY_ENTRIES.map((entry) => entry.am),
 );
 
-/** True when a sign has enough recordings to be used for training. */
-export function isComplete(count: number): boolean {
-    return count >= COLLECT_MIN_RECORDINGS;
-}
-
-export function remaining(count: number): number {
-    return Math.max(0, COLLECT_MIN_RECORDINGS - count);
-}
-
 /**
- * Signs with fewer than the minimum recordings, fewest first (what to record next).
+ * Signs ordered by fewest recordings first (what to record next).
  * `glosses` are the signs on offer: the dictionary, plus the ones users created.
  */
 export function signsToRecord(
     progress: RecordingProgress,
     glosses: readonly string[] = DICTIONARY_ENTRIES.map((entry) => entry.am),
 ): string[] {
-    return glosses
-        .filter((gloss) => !isComplete(progress[gloss]?.total ?? 0))
-        .sort((a, b) => (progress[a]?.total ?? 0) - (progress[b]?.total ?? 0));
+    return [...glosses].sort((a, b) => (progress[a]?.total ?? 0) - (progress[b]?.total ?? 0));
 }

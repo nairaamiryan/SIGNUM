@@ -3,14 +3,12 @@ import {
     assessCapture,
     assessRecording,
     COLLECTABLE_GLOSSES,
-    isComplete,
     type RecordingFrame,
     type RecordingProgress,
-    remaining,
     signsToRecord,
     toRecordingFrame,
 } from "./collection";
-import { COLLECT_MIN_RECORDINGS, RecordingRejection } from "./constants";
+import { RecordingRejection } from "./constants";
 import { DICTIONARY_ENTRIES } from "./dictionary";
 import type { LandmarkFrame } from "./useHolisticLandmarks";
 
@@ -131,29 +129,22 @@ describe("assessCapture", () => {
 });
 
 describe("progress", () => {
-    it("counts a sign as complete from the minimum", () => {
-        expect(isComplete(COLLECT_MIN_RECORDINGS - 1)).toBe(false);
-        expect(isComplete(COLLECT_MIN_RECORDINGS)).toBe(true);
-        expect(remaining(2)).toBe(COLLECT_MIN_RECORDINGS - 2);
-        expect(remaining(99)).toBe(0);
-    });
-
-    it("lists the signs that still need recordings, fewest first", () => {
+    it("lists signs sorted by fewest recordings first", () => {
         const [first, second] = DICTIONARY_ENTRIES.map((e) => e.am);
         const progress: RecordingProgress = {
             [first]: { mine: 5, total: 9 },
             [second]: { mine: 1, total: 3 },
         };
         const todo = signsToRecord(progress);
-        expect(todo).not.toContain(first);
-        expect(todo).toHaveLength(DICTIONARY_ENTRIES.length - 1);
-        expect(todo[todo.length - 1]).toBe(second);
+        expect(todo).toHaveLength(DICTIONARY_ENTRIES.length);
+        expect(todo[todo.length - 2]).toBe(second);
+        expect(todo[todo.length - 1]).toBe(first);
     });
 
     it("includes the signs users created when they are given", () => {
         const first = DICTIONARY_ENTRIES[0].am;
         const todo = signsToRecord({ [first]: { mine: 9, total: 9 } }, [first, "ՆՈՐ"]);
-        expect(todo).toEqual(["ՆՈՐ"]);
+        expect(todo).toEqual(["ՆՈՐ", first]);
     });
 
     it("knows every dictionary sign", () => {
