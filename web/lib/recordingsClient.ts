@@ -18,7 +18,6 @@ export async function fetchRecordingProgress(token: string): Promise<RecordingPr
 export type SaveRecordingResult =
     | { status: "saved"; progress: { mine: number; total: number } }
     | { status: "rejected"; reason: RecordingRejection | null }
-    | { status: "limit" }
     | { status: "error" };
 
 const REJECTIONS: readonly string[] = Object.values(RecordingRejection);
@@ -53,7 +52,6 @@ export async function saveRecordingRequest(
                 : null;
             return { status: "rejected", reason };
         }
-        if (res.status === 409) return { status: "limit" };
         return { status: "error" };
     } catch {
         return { status: "error" };

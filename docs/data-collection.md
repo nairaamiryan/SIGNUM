@@ -6,17 +6,33 @@ of the hand and body points, and only after the user ticks the consent box.
 
 ## Recording (web)
 
-1. Sign in, tick the consent box and pick a sign (the Eastern Armenian text of a
-   dictionary entry; the hy-AM / hy-WM switch only changes how it is shown).
+1. Sign in, tick the consent box and pick a sign: a dictionary entry (identified by its Eastern
+   Armenian text; the hy-AM / hy-WM switch only changes how it is shown) or a sign that a user
+   created (see below).
 2. Turn the camera on and press **Record**. After a 3-second countdown the page records at most
    3 seconds (about 10 frames per second, the same rate as the live recognition).
 3. The recording is checked before it is saved, in the browser and again on the server
    (`web/lib/collection.ts`). It is rejected with a message when it is shorter than 1 second,
    the hands are visible in fewer than half of the frames (or in fewer than 6), the upper
    body is missing in more than 30% of the frames, or several people are in view.
-4. Progress is shown per sign: the number of recordings of everyone out of the minimum of
-   **5** (`COLLECT_MIN_RECORDINGS`) and the user's own. **Next sign that is missing** jumps to
-   the sign with the fewest recordings. A user can save at most 30 recordings per sign.
+4. Every sign in the list shows how many recordings it has in total (everyone's). The panel of
+   the selected sign shows the progress towards the minimum of **5** (`COLLECT_MIN_RECORDINGS`)
+   and the user's own recordings. **Next sign that is missing** jumps to the sign with the
+   fewest recordings. There is no limit of recordings per user and sign.
+
+## New signs
+
+When the search finds nothing, the list offers **Create sign** for the typed word (letters,
+digits, single spaces or hyphens, up to 40 characters). The text is stored in upper case with the
+reformed spelling of "ԵՎ" (`normalizeSignName` in `web/lib/customSigns.ts`), so the same word
+typed twice is one sign. A word that is a dictionary sign in either variant selects that sign
+instead of creating a copy. The new sign is selected at once and is shown to every user, in both
+variants with the same text.
+
+Created signs live in the table `custom_signs` (migration `20261209000000`); the routes are
+`GET/POST /api/signs`. `POST /api/recordings` accepts a sign of the dictionary or of that table.
+Their recordings are stored in `landmark_recordings` like all the others and are part of the
+progress and of the export.
 
 Recordings live in the table `landmark_recordings` (migration `20261206000000`). Frames are
 `{"l": 21 x [x, y] | null, "r": 21 x [x, y] | null, "p": 17 x [x, y] | null}`: left hand,
@@ -46,5 +62,7 @@ python scripts/train_spoter.py --train_data data/collected/train.pt \
 - `--input recordings.json` reads a saved copy of the endpoint answer instead of the website.
 - About 20% of the recordings of each sign (at least one) go to `test.pt`, chosen with `--seed`.
 
-Only the 115 signs of the dictionary can be recorded for now. A new word has to be added to
-the vocabulary (`spoter/label_map.py`, then `scripts/export_dictionary.py`) first.
+A created sign is a new class: a model trained on the existing label map skips it (with a
+warning), so train on a label map built from the export (without `--label_map`) to include
+created signs. To list the words in the animation dictionary as well, add them to the vocabulary
+(`spoter/label_map.py`, then `scripts/export_dictionary.py`).

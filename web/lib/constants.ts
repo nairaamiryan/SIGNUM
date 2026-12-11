@@ -48,7 +48,6 @@ export const ERROR_MESSAGES = {
     PASSWORD_UNCHANGED: "The new password must differ from the current one",
     INVALID_RESET_TOKEN: "The reset link is invalid or has expired",
     RECORDING_REJECTED: "The recording did not pass the quality check",
-    RECORDING_LIMIT_REACHED: "Too many recordings of this sign",
     FEEDBACK_LIMIT_REACHED: "Too many corrections were sent for this caption",
 } as const;
 
@@ -185,6 +184,7 @@ export const ApiRoute = {
     CAPTIONS: "/api/captions",
     PRACTICE: "/api/practice",
     RECORDINGS: "/api/recordings",
+    SIGNS: "/api/signs",
     FEEDBACK: "/api/feedback",
     TTS: "/api/tts",
 } as const;
@@ -248,7 +248,7 @@ export const TTS_CACHE_MAX_ENTRIES = 50;
 
 // Guided data collection (KAN-50). Recordings are landmark sequences, never video.
 export const COLLECT_MIN_RECORDINGS = 5; // per sign, to be useful for SPOTER training
-export const COLLECT_MAX_RECORDINGS_PER_USER = 30; // per sign and user
+export const COLLECT_CUSTOM_SIGN_MAX_LENGTH = 40; // characters of a new sign created by a user
 export const COLLECT_COUNTDOWN_SECONDS = 3;
 export const COLLECT_MIN_DURATION_MS = 1000;
 export const COLLECT_MAX_DURATION_MS = 3000;
