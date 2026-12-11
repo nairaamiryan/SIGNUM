@@ -7,6 +7,9 @@ import {
     COLLECT_MAX_FRAMES,
     COLLECT_MIN_FRAMES,
     COLLECT_POSE_POINTS,
+    CUSTOM_GESTURE_LABEL_MAX_LENGTH,
+    CUSTOM_GESTURE_MAX_SAMPLES,
+    CUSTOM_GESTURE_MIN_SAMPLES,
     FEEDBACK_EXPORT_MAX_PAGE_SIZE,
     FEEDBACK_GLOSS_MAX_LENGTH,
     FEEDBACK_MAX_FRAMES,
@@ -189,6 +192,19 @@ export const recordingExportQuerySchema = z.object({
 export const ttsRequestSchema = z.object({
     text: z.string().trim().min(1).max(TTS_MAX_TEXT_LENGTH),
     lang: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
+});
+
+export const createCustomGestureSchema = z.object({
+    label: z.string().trim().min(1).max(CUSTOM_GESTURE_LABEL_MAX_LENGTH),
+    language: languageSchema.default(DEFAULT_RECOGNITION_LANGUAGE),
+    samples: z
+        .array(z.array(recordingFrameSchema).min(COLLECT_MIN_FRAMES).max(COLLECT_MAX_FRAMES))
+        .min(CUSTOM_GESTURE_MIN_SAMPLES)
+        .max(CUSTOM_GESTURE_MAX_SAMPLES),
+});
+
+export const renameCustomGestureSchema = z.object({
+    label: z.string().trim().min(1).max(CUSTOM_GESTURE_LABEL_MAX_LENGTH),
 });
 
 const captionText = z.string().trim().min(1).max(CAPTION_TEXT_MAX_LENGTH);

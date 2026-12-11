@@ -31,6 +31,7 @@ from classification import (
     normalize_language,
 )
 from constants import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, TTS_MAX_TEXT_LENGTH
+from custom_gestures import CustomGestureMatcher
 from edge_cases import EdgeWarning, EdgeWarningCode
 from gloss_sequence import BOUNDARY_FINALIZE, BOUNDARY_PAUSE, GlossSequence
 from landmark_buffer import LandmarkFrame
@@ -148,6 +149,26 @@ async def synthesize_speech(payload: TTSRequest):
     return Response(content=wav_bytes, media_type="audio/wav")
 
 
+class CustomGestureTestRequest(BaseModel):
+    frames: list[dict] = Field(min_length=2, max_length=300)
+    gestures: list[dict] = Field(default_factory=list)
+
+
+@app.post("/custom-gestures/test")
+async def test_custom_gesture(payload: CustomGestureTestRequest):
+    """Test a live recorded sample against the user's personal gestures (KAN-48)."""
+    matcher = CustomGestureMatcher()
+    matcher.load(payload.gestures)
+    result = matcher.match(payload.frames)
+    if result is None:
+        return {"matched": False, "label": None, "confidence": 0.0}
+    return {
+        "matched": True,
+        "label": result.gloss[0],
+        "confidence": result.confidence,
+    }
+
+
 async def send_state(websocket: WebSocket, state: RecognitionState) -> None:
     await websocket.send_text(json.dumps({"type": "state", "state": state.value}))
 
@@ -208,6 +229,17 @@ def build_partial_caption_payload(result: ClassificationResult) -> dict:
 async def send_language(websocket: WebSocket, session) -> None:
     """Tell the client which Armenian variant the session now uses (KAN-43)."""
     await websocket.send_text(json.dumps({"type": "language", "language": session.language}))
+
+
+def _merge_custom_classification(session, frames, base_result: ClassificationResult | None):
+    custom_match = session.custom_matcher.match(frames)
+    if custom_match is not None and (
+        base_result is None
+        or base_result.model_name == "mock"
+        or custom_match.confidence >= base_result.confidence
+    ):
+        return custom_match
+    return base_result
 
 
 async def emit_classification_result(
@@ -336,10 +368,15 @@ async def recognition_socket(websocket: WebSocket):
                 # The variant the user selected on the website; Western Armenian by default.
                 session.set_language(normalize_language(message.get("language")))
                 session.state = RecognitionState.LISTENING
+                custom_gestures = await asyncio.to_thread(
+                    persistence.fetch_session_custom_gestures, session_id
+                )
+                loaded_custom = session.custom_matcher.load(custom_gestures)
                 logger.info(
-                    "Session %s connected and set to LISTENING (client: %s)",
+                    "Session %s connected and set to LISTENING (client: %s, custom_gestures: %d)",
                     session_id,
                     client_info,
+                    loaded_custom,
                     extra={"session_id": session_id, "audit": True},
                 )
                 await send_state(websocket, session.state)
@@ -428,8 +465,10 @@ async def recognition_socket(websocket: WebSocket):
                             continue
 
                         # Final result for a completed segment
-                        seg_result = sr.result
                         segment = sr.candidate.segment
+                        seg_result = _merge_custom_classification(
+                            session, segment.frames, sr.result
+                        )
                         session.last_segment_frames = list(segment.frames)
 
                         closed = session.gloss_sequence.add_prediction(
@@ -485,7 +524,9 @@ async def recognition_socket(websocket: WebSocket):
 
                 session.gloss_sequence.remove_last_token()
                 repeat_frames = session.last_segment_frames
-                repeat_result = classify_segment(repeat_frames)
+                repeat_result = _merge_custom_classification(
+                    session, repeat_frames, classify_segment(repeat_frames)
+                )
                 closed = session.gloss_sequence.add_prediction(
                     repeat_result,
                     repeat_frames[0].timestamp,
@@ -544,7 +585,9 @@ async def recognition_socket(websocket: WebSocket):
                         continue
 
                     session.last_segment_frames = list(final_frames)
-                    result = classify_segment(final_frames)
+                    result = _merge_custom_classification(
+                        session, final_frames, classify_segment(final_frames)
+                    )
                     full_sequence = session.gloss_sequence.add_prediction(
                         result, final_frames[0].timestamp, final_frames[-1].timestamp
                     )

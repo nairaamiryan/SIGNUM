@@ -229,6 +229,18 @@ function init() {
         { tableName: "recognition_feedback" },
     );
 
+    const CustomGesture = sequelize.define(
+        "CustomGesture",
+        {
+            id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+            userId: { type: DataTypes.UUID, allowNull: false },
+            label: { type: DataTypes.STRING(80), allowNull: false },
+            language: { type: DataTypes.STRING(8), allowNull: false, defaultValue: "hy-WM" },
+            samples: { type: DataTypes.JSONB, allowNull: false },
+        },
+        { tableName: "custom_gestures" },
+    );
+
     User.hasMany(RecognitionSession, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionSession.belongsTo(User, { foreignKey: "userId" });
     RecognitionSession.hasMany(RecognizedGesture, { foreignKey: "sessionId", onDelete: "CASCADE" });
@@ -245,6 +257,8 @@ function init() {
     CustomSign.belongsTo(User, { foreignKey: "createdBy" });
     User.hasMany(RecognitionFeedback, { foreignKey: "userId", onDelete: "CASCADE" });
     RecognitionFeedback.belongsTo(User, { foreignKey: "userId" });
+    User.hasMany(CustomGesture, { foreignKey: "userId", onDelete: "CASCADE" });
+    CustomGesture.belongsTo(User, { foreignKey: "userId" });
 }
 
 init();
@@ -258,3 +272,4 @@ export const PasswordResetToken = sequelize.models.PasswordResetToken;
 export const LandmarkRecording = sequelize.models.LandmarkRecording;
 export const CustomSign = sequelize.models.CustomSign;
 export const RecognitionFeedback = sequelize.models.RecognitionFeedback;
+export const CustomGesture = sequelize.models.CustomGesture;
